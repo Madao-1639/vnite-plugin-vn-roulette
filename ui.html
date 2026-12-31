@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>随机开坑 / VN Roulette</title>
+  <style>
+    :root {
+      --bg: #171525;
+      --bg-glow-1: rgba(204, 125, 157, 0.14);
+      --bg-glow-2: rgba(143, 131, 201, 0.15);
+      --panel: #211d34;
+      --panel-2: #2a2442;
+      --panel-3: #1b172d;
+      --text: #f3effb;
+      --muted: #a69ec2;
+      --rose: #e38bb0;
+      --rose-2: #c96993;
+      --lav: #a89be3;
+      --gold: #d4b58b;
+      --nope: #8e92bd;
+      --border: #3d355c;
+      --danger: #e26d78;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 65% 55% at 0% 0%, var(--bg-glow-1), transparent 65%),
+        radial-gradient(ellipse 65% 55% at 100% 100%, var(--bg-glow-2), transparent 65%),
+        var(--bg);
+      background-attachment: fixed;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 14px 22px 36px; }
+
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px;
+    }
+    .brand h1 { font-size: 20px; margin: 0; letter-spacing: 0.04em; }
+    .brand h1 span { color: var(--rose); font-weight: 500; font-size: 14px; margin-left: 8px; }
+    .sub { font-size: 12px; color: var(--muted); }
+
+    /* Prominent Mode Switcher */
+    .mode-switcher {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .mode-card {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1.5px solid var(--border);
+      background: linear-gradient(180deg, rgba(42, 36, 66, 0.85), rgba(33, 29, 52, 0.92));
+      color: var(--text);
+      cursor: pointer;
+      transition: transform .15s, border-color .18s, box-shadow .18s, background .18s;
+    }
+    .mode-card:hover {
+      border-color: rgba(227, 139, 176, 0.6);
+      transform: translateY(-1px);
+    }
+    .mode-card.active {
+      border-color: var(--rose);
+      background: linear-gradient(135deg, rgba(152, 134, 201, 0.24), rgba(227, 139, 176, 0.22));
+      box-shadow: 0 0 0 1px rgba(227, 139, 176, 0.28), 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+    .mode-icon {
+      width: 40px; height: 40px; border-radius: 11px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+    .mode-card.active .mode-icon {
+      background: linear-gradient(135deg, #9b88c9, #cf7b9f);
+      border-color: transparent;
+    }
+    .mode-title {
+      font-size: 15px; font-weight: 800; letter-spacing: 0.04em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .mode-badge {
+      font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+      background: rgba(212, 181, 139, 0.16); color: var(--gold); border: 1px solid rgba(212, 181, 139, 0.4);
+    }
+    .mode-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px; margin-bottom: 14px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 9px; }
+    .row:last-child { margin-bottom: 0; }
+    .label { font-size: 12px; color: var(--muted); min-width: 64px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+    .chip {
+      padding: 4px 11px; border-radius: 999px; font-size: 12px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      user-select: none; transition: all .15s;
+    }
+    .chip.active { background: var(--rose); border-color: var(--rose); color: #191224; font-weight: 700; }
+    .chip.exclude { background: rgba(226,109,120,.2); border-color: var(--danger); color: #ffb5bc; }
+    input[type="text"], input[type="number"], select {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 13px;
+    }
+    button {
+      padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-2); color: var(--text); font-size: 13px; cursor: pointer;
+      font-weight: 600; transition: all .15s;
+    }
+    button.primary {
+      background: linear-gradient(90deg, #9b88c9, #cf7b9f); border-color: transparent; color: #fff;
+    }
+    button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+    button.ghost { background: transparent; color: var(--muted); }
+    button:hover:not(:disabled) { filter: brightness(1.1); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    /* ─── Single Draw Stage (Spin -> Reveal Hold -> Exit -> Card Enter) ─── */
+    .stage-area { margin-top: 6px; }
+    .single-stage {
+      max-width: 960px;
+      margin: 0 auto;
+      min-height: 344px;
+      border-radius: 16px;
+      border: 1.5px solid var(--gold);
+      background:
+        radial-gradient(ellipse 70% 80% at 50% 50%, rgba(227, 139, 176, 0.12), transparent 72%),
+        linear-gradient(180deg, #27213e, #1d1831);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 36px;
+      position: relative;
+      overflow: hidden;
+      transition: opacity .24s ease, transform .24s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .single-stage::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1px solid rgba(212, 181, 139, 0.28);
+      border-radius: 11px;
+      pointer-events: none;
+    }
+    .single-stage-kicker {
+      font-size: 12px;
+      letter-spacing: 0.26em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+    }
+    .single-stage-prev,
+    .single-stage-next {
+      font-size: 15px;
+      color: var(--muted);
+      opacity: 0.35;
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      height: 24px;
+      transition: opacity .18s;
+    }
+    .single-stage-title {
+      font-size: 34px;
+      font-weight: 800;
+      text-align: center;
+      color: var(--text);
+      margin: 10px 0;
+      max-width: 100%;
+      line-height: 1.3;
+      word-break: break-word;
+      transition: transform .22s cubic-bezier(.2, .9, .3, 1.2), color .2s;
+    }
+    .single-stage.revealed {
+      border-color: var(--rose);
+      box-shadow: 0 0 36px rgba(227, 139, 176, 0.34), inset 0 0 32px rgba(227, 139, 176, 0.14);
+    }
+    .single-stage.revealed .single-stage-prev,
+    .single-stage.revealed .single-stage-next { opacity: 0; }
+    .single-stage.revealed .single-stage-kicker { color: var(--rose); }
+    .single-stage.revealed .single-stage-title {
+      transform: scale(1.06);
+      color: #fff;
+      text-shadow: 0 2px 18px rgba(227, 139, 176, 0.55);
+    }
+    .single-stage.exiting {
+      opacity: 0;
+      transform: translateY(-10px) scale(0.96);
+    }
+
+    /* Single Hero Card (Large Showcase) */
+    .game-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px 24px; display: flex; gap: 24px;
+    }
+    .game-card.single-hero {
+      max-width: 960px;
+      margin: 0 auto;
+      min-height: 344px;
+      border-color: rgba(227, 139, 176, 0.55);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+      align-items: stretch;
+    }
+    .game-card.single-hero .cover-wrap {
+      width: 214px; min-width: 214px; height: 300px;
+      border-radius: 10px;
+    }
+    .game-card.single-hero .game-title { font-size: 24px; }
+    .game-card.single-hero .game-orig { font-size: 13px; }
+    .game-card.single-hero .meta { font-size: 13px; gap: 12px; margin-top: 2px; }
+    .game-card.single-hero .tag { font-size: 12px; padding: 2px 9px; }
+    .game-card.single-hero .desc { font-size: 13.5px; line-height: 1.65; -webkit-line-clamp: 5; margin-top: 4px; }
+    .game-card.single-hero .game-actions { padding-top: 10px; gap: 10px; }
+    .game-card.single-hero .game-actions button { padding: 9px 18px; font-size: 13.5px; border-radius: 10px; }
+    @media (max-width: 720px) {
+      .game-card.single-hero { flex-direction: column; align-items: center; }
+    }
+    .reveal-enter {
+      animation: revealEnter .34s cubic-bezier(.16, .9, .3, 1);
+    }
+    @keyframes revealEnter {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to { opacity: 1; transform: none; }
+    }
+
+    /* ─── Shared Vertical Slot Frame (Used by both 3-Reel Slots and Intuition Filter Slot) ─── */
+    .slot-machine {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 820px) {
+      .slot-machine { grid-template-columns: 1fr; }
+    }
+    .slot-col {
+      background: linear-gradient(180deg, #27213e, #1f1a33);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .slot-col.spinning {
+      border-color: var(--gold);
+      box-shadow: 0 0 18px rgba(212, 181, 139, 0.16);
+    }
+    .slot-col.locked {
+      border-color: rgba(227, 139, 176, 0.7);
+      box-shadow: 0 0 24px rgba(227, 139, 176, 0.22);
+    }
+    .slot-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 13px;
+      background: rgba(0, 0, 0, 0.24);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px; letter-spacing: 0.14em; color: var(--muted); font-weight: 700;
+    }
+    .slot-lamp {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--border);
+      transition: background .2s, box-shadow .2s;
+    }
+    .slot-col.spinning .slot-lamp {
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
+      animation: lampPulse .35s infinite alternate;
+    }
+    .slot-col.locked .slot-lamp {
+      background: var(--rose);
+      box-shadow: 0 0 10px var(--rose);
+    }
+    @keyframes lampPulse { from { opacity: .45; } to { opacity: 1; } }
+
+    .slot-body {
+      padding: 14px;
+      flex: 1;
+      min-height: 500px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Slot Reel Window */
+    .slot-reel-view {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      border-radius: 10px;
+      background:
+        linear-gradient(180deg, rgba(16, 13, 28, 0.85) 0%, rgba(28, 23, 48, 0.35) 30%, rgba(28, 23, 48, 0.35) 70%, rgba(16, 13, 28, 0.85) 100%),
+        var(--panel-3);
+      border: 1px solid rgba(212, 181, 139, 0.3);
+      padding: 16px 12px;
+      overflow: hidden;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .slot-reel-view.exiting { opacity: 0; transform: scale(0.95); }
+    .slot-payline {
+      width: 100%;
+      border-top: 1px dashed rgba(212, 181, 139, 0.45);
+      border-bottom: 1px dashed rgba(212, 181, 139, 0.45);
+      background: rgba(227, 139, 176, 0.08);
+      padding: 16px 8px;
+      margin: 8px 0;
+      text-align: center;
+      transition: border-color .2s, background .2s;
+    }
+    .slot-reel-view.revealed .slot-payline {
+      border-color: var(--rose);
+      border-style: solid;
+      background: rgba(227, 139, 176, 0.16);
+    }
+    .slot-ghost {
+      font-size: 12px; color: var(--muted); opacity: 0.32;
+      max-width: 95%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      height: 20px; text-align: center;
+      transition: opacity .15s;
+    }
+    .slot-reel-view.revealed .slot-ghost { opacity: 0; }
+    .slot-center-title {
+      font-size: 17px; font-weight: 800; color: var(--text);
+      line-height: 1.35; word-break: break-word;
+      transition: transform .2s cubic-bezier(.2, .9, .3, 1.2);
+    }
+    .slot-reel-view.revealed .slot-center-title {
+      transform: scale(1.06);
+      color: #fff;
+      text-shadow: 0 2px 14px rgba(227, 139, 176, 0.5);
+    }
+    .slot-reel-status {
+      font-size: 10.5px; letter-spacing: 0.18em; color: var(--gold); margin-bottom: 10px;
+    }
+    .slot-reel-view.revealed .slot-reel-status { color: var(--rose); }
+
+    /* Vertical Slot Card (shared by 3-reel slots and Mode 2 Top 1 slot) */
+    .slot-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slot-cover-box {
+      width: min(216px, 100%);
+      aspect-ratio: 5 / 7;
+      margin: 0 auto 2px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: var(--panel-3);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    }
+    .slot-cover-box img {
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center top;
+      display: block;
+    }
+
+    .cover-wrap {
+      width: 96px; min-width: 96px; height: 136px; border-radius: 8px; overflow: hidden;
+      background: var(--panel-3); border: 1px solid var(--border); display: flex; align-items: center;
+      justify-content: center; color: var(--muted); font-size: 11px; text-align: center; padding: 4px;
+    }
+    .cover-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover; object-position: center top;
+      display: block;
+    }
+    .game-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+    .game-title { font-size: 15px; font-weight: 700; word-break: break-word; line-height: 1.35; }
+    .game-orig { font-size: 11px; color: var(--muted); }
+    .meta { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 7px; }
+    .tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--panel); color: var(--muted); border: 1px solid var(--border); }
+    .desc { font-size: 12px; color: #cfc8e6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .game-actions { margin-top: auto; padding-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .game-actions button { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+
+    /* ─── Mode 2: Vertical Slot Tag Filter & Unified Top-1 Slot Reveal ─── */
+    .diag-bar { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .diag-qnum { font-weight: 700; color: var(--gold); font-size: 14px; white-space: nowrap; }
+    .diag-track { flex: 1; height: 4px; background: var(--border); border-radius: 4px; overflow: hidden; }
+    .diag-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--lav), var(--rose)); transition: width .3s ease; }
+    .diag-remain { font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .diag-remain b { font-size: 20px; color: var(--rose); margin: 0 3px; }
+
+    .diag-slot-stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      margin: 4px 0 14px;
+    }
+    .diag-side {
+      width: 110px;
+      font-size: 13px; font-weight: 700; letter-spacing: .14em;
+      opacity: .75; pointer-events: none; text-align: center;
+      transition: opacity .2s;
+    }
+    .diag-side.left { color: var(--nope); }
+    .diag-side.right { color: var(--rose); }
+    .diag-side.muted { opacity: 0.16; }
+    @media (max-width: 740px) {
+      .diag-side { display: none; }
+    }
+
+    /* Central portrait slot matching Mode 1 slot-col proportions */
+    .diag-slot-col {
+      width: min(350px, 90vw);
+    }
+    .diag-slot-col .slot-body {
+      min-height: 508px;
+    }
+
+    /* Swipeable Portrait Tag Card living inside the slot-body */
+    .slot-tag-card {
+      flex: 1;
+      border-radius: 10px;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 42%, rgba(227, 139, 176, 0.11), transparent 72%),
+        linear-gradient(180deg, #2d2649, #201a37);
+      border: 1px solid rgba(212, 181, 139, 0.52);
+      position: relative;
+      box-shadow: inset 0 0 26px rgba(227, 139, 176, 0.08);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 18px;
+      text-align: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      transition: transform .18s ease, opacity .18s ease;
+    }
+    .slot-tag-card::before {
+      content: "";
+      position: absolute;
+      inset: 8px;
+      border: 1px solid rgba(212, 181, 139, 0.28);
+      border-radius: 7px;
+      pointer-events: none;
+    }
+    .slot-tag-kicker {
+      font-size: 11px; letter-spacing: .24em; color: var(--gold); margin-bottom: 18px;
+    }
+    .slot-tag-word {
+      font-size: 32px; font-weight: 800; color: var(--text); line-height: 1.3; word-break: break-word;
+      padding: 16px 8px;
+      width: 100%;
+      border-top: 1px dashed rgba(212, 181, 139, 0.35);
+      border-bottom: 1px dashed rgba(212, 181, 139, 0.35);
+      background: rgba(227, 139, 176, 0.05);
+    }
+    .slot-tag-ratio { font-size: 12px; color: var(--muted); margin-top: 20px; }
+    .slot-tag-hint { font-size: 11px; color: var(--muted); opacity: 0.65; margin-top: 8px; }
+    .tarot-stamp {
+      position: absolute; top: 18px; font-size: 17px; font-weight: 800; letter-spacing: .16em;
+      border: 2px solid currentColor; border-radius: 8px; padding: 2px 10px; opacity: 0; pointer-events: none;
+    }
+    .tarot-stamp.like { right: 16px; color: var(--rose); transform: rotate(10deg); }
+    .tarot-stamp.nope { left: 16px; color: var(--nope); transform: rotate(-10deg); }
+
+    .diag-controls { display: flex; justify-content: center; gap: 14px; margin-bottom: 8px; }
+    .diag-btn { min-width: 144px; height: 44px; border-radius: 999px; font-size: 14px; letter-spacing: .1em; }
+    .diag-btn.nope { background: var(--panel-2); color: var(--nope); border: 1.5px solid var(--nope); }
+    .diag-btn.like { background: linear-gradient(90deg, #9886c9, #cf7b9f); color: #fff; border: none; }
+    .diag-history { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; min-height: 24px; }
+    .h-pill { font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-2); color: var(--muted); }
+    .h-pill.like { border-color: var(--rose); color: var(--rose); background: rgba(227,139,176,.14); }
+    .h-pill.nope { text-decoration: line-through; opacity: .75; }
+
+    .match-badge {
+      display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: rgba(227,139,176,.22); border: 1px solid var(--rose); color: var(--rose);
+    }
+
+    /* Candidate List below Top-1 Slot */
+    .runners-panel {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .runner-row {
+      display: flex; align-items: center; gap: 12px; padding: 9px 10px;
+      border-radius: 10px;
+      border-bottom: 1px solid rgba(61, 53, 92, 0.55);
+    }
+    .runner-row:hover { background: rgba(255, 255, 255, 0.03); }
+    .runner-row:last-child { border-bottom: none; }
+    .runner-cover {
+      width: 44px; height: 60px; border-radius: 6px; overflow: hidden;
+      background: var(--panel-3); border: 1px solid var(--border); flex-shrink: 0;
+    }
+    .runner-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .hidden { display: none !important; }
+    .toast {
+      position: fixed; right: 16px; bottom: 16px; background: #261f3f; border: 1px solid var(--rose);
+      padding: 9px 14px; border-radius: 10px; font-size: 12px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <h1>随机开坑 <span>/ VN Roulette</span></h1>
+        <div class="sub" id="statsText">正在读取 Vnite 游戏库...</div>
+      </div>
+      <div class="actions">
+        <button id="btnRefresh">刷新库存</button>
+      </div>
+    </header>
+
+    <!-- Prominent Two-Mode Entry -->
+    <div class="mode-switcher">
+      <button class="mode-card active" id="tabRoulette" type="button">
+        <div class="mode-icon">🎰</div>
+        <div>
+          <div class="mode-title">轮盘开坑 <span class="mode-badge">交给命运</span></div>
+          <div class="mode-desc">单抽揭晓登场 · 三连老虎机 · 加权随机与单槽重转</div>
+        </div>
+      </button>
+      <button class="mode-card" id="tabDiagnosis" type="button">
+        <div class="mode-icon">⚡</div>
+        <div>
+          <div class="mode-title">直觉筛坑 <span class="mode-badge">LIKE / NOPE</span></div>
+          <div class="mode-desc">竖卡槽左右滑选标签，直觉收拢并揭晓今日 Top 1</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Shared Filter Panel -->
+    <section class="card">
+      <div class="row">
+        <span class="label">游玩状态</span>
+        <div class="chips" id="statusChips"></div>
+      </div>
+      <div class="row">
+        <span class="label">合集范围</span>
+        <div class="chips" id="collectionChips"></div>
+      </div>
+      <div class="row">
+        <span class="label">热门标签</span>
+        <div class="chips" id="tagChips"></div>
+      </div>
+      <div class="row">
+        <span class="label">筛选条件</span>
+        <input id="keyword" type="text" placeholder="关键词（标题 / 社团 / 标签 / 简介）" style="min-width:190px;flex:1" />
+        <select id="nsfwMode">
+          <option value="all">全部内容</option>
+          <option value="sfw">仅非 NSFW</option>
+          <option value="nsfw">仅 NSFW</option>
+        </select>
+        <input id="maxHours" type="number" min="0" step="1" placeholder="已玩上限(h)" style="width:115px" />
+        <button class="ghost" id="btnResetAll">重置全部筛选</button>
+      </div>
+      <div class="row sub">
+        提示：合集/标签点一次 = <b>包含</b>（粉），再点一次 = <b>排除</b>（红），第三次取消；按 Esc 关闭窗口。
+      </div>
+    </section>
+
+    <!-- Mode 1: Roulette -->
+    <section class="card" id="panelRoulette">
+      <div class="row" style="justify-content:space-between">
+        <div class="actions">
+          <span class="label" style="min-width:auto">加权策略</span>
+          <select id="weightMode">
+            <option value="uniform">完全均匀随机</option>
+            <option value="oldest">积灰老坑优先（入库越早权重越高）</option>
+            <option value="newest">新入库优先（最近收的权重越高）</option>
+            <option value="highScore">高分优先（按评分加权）</option>
+          </select>
+          <label class="sub" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+            <input type="checkbox" id="enableAnim" checked /> 开启减速滚动动画
+          </label>
+        </div>
+        <strong id="poolInfo" style="font-size:13px">候选池：0 部</strong>
+      </div>
+      <div class="actions" style="margin: 10px 0 14px">
+        <button class="primary" id="btnPick1">单抽开坑（抽 1 部）</button>
+        <button class="primary" id="btnPick3">三连老虎机（抽 3 部）</button>
+        <button id="btnClearSeen">清空已跳过 (<span id="seenCount">0</span>)</button>
+      </div>
+
+      <div class="stage-area" id="results"></div>
+    </section>
+
+    <!-- Mode 2: Intuition Slot Filter (LIKE / NOPE -> Top 1 lands in the same vertical slot) -->
+    <section class="card hidden" id="panelDiagnosis">
+      <div class="row" style="justify-content:space-between">
+        <div class="actions">
+          <strong style="font-size:14px">凭当下直觉对标签选 LIKE / NOPE，揭晓时 Top 1 将直接落入中央卡槽</strong>
+          <label class="sub" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer">
+            <input type="checkbox" id="diagExactMode" /> 严格淘汰模式（不符直接出局）
+          </label>
+        </div>
+        <div class="actions">
+          <button id="btnDiagRestart">重新开始</button>
+          <button id="btnDiagShowNow">提前揭晓</button>
+        </div>
+      </div>
+
+      <div class="diag-bar">
+        <span class="diag-qnum" id="diagQNum">Q.01 / 12</span>
+        <div class="diag-track"><div class="diag-fill" id="diagFill"></div></div>
+        <span class="diag-remain">候选 <b id="diagRemain">0</b> 部</span>
+      </div>
+
+      <!-- Unified Central Portrait Slot (houses Tag Card during filtering, then Top 1 Game Card on reveal) -->
+      <div class="diag-slot-stage">
+        <div class="diag-side left" id="diagSideLeft">← NOPE<br><span style="font-size:11px">今天不想碰</span></div>
+
+        <div class="slot-col diag-slot-col" id="diagSlotCol">
+          <div class="slot-head">
+            <span id="diagSlotTitle">TAG SLOT</span>
+            <span class="slot-lamp"></span>
+          </div>
+          <div class="slot-body" id="diagSlotBody"></div>
+        </div>
+
+        <div class="diag-side right" id="diagSideRight">LIKE →<br><span style="font-size:11px">现在想玩这类</span></div>
+      </div>
+
+      <!-- Quiz Controls (hidden once revealed) -->
+      <div id="diagQuizControls">
+        <div class="diag-controls">
+          <button class="diag-btn nope" id="btnDiagNope">✕ NOPE</button>
+          <button class="diag-btn like" id="btnDiagLike">♥ LIKE</button>
+        </div>
+        <div class="actions" style="justify-content:center">
+          <button class="ghost" id="btnDiagSkip">跳过此标签 (↓)</button>
+          <button class="ghost" id="btnDiagUndo" disabled>撤销上一步 (Z)</button>
+        </div>
+      </div>
+
+      <!-- Reveal Controls (shown once revealed) -->
+      <div id="diagRevealControls" class="actions hidden" style="justify-content:center;margin-top:6px">
+        <button id="btnDiagRevealUndo">撤销上一步继续筛</button>
+        <button class="primary" id="btnDiagRevealRestart">再来一轮</button>
+      </div>
+
+      <div class="diag-history" id="diagHistory"></div>
+
+      <!-- Runner-up Candidate List below the Top-1 Slot -->
+      <div id="diagRunnersArea" class="runners-panel hidden"></div>
+    </section>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATUS_LABELS = {
+      unplayed: '未开始',
+      playing: '游玩中',
+      partial: '部分通关',
+      finished: '已完成',
+      multiple: '多周目',
+      shelved: '搁置'
+    };
+
+    const DIAG_MAX_QUESTIONS = 12;
+
+    let library = null;
+    let activeTab = 'roulette';
+    let drawMode = 'single';
+    let currentPicks = [];
+    let stageRunId = 0;
+    let globalSpinning = false;
+    const slotSpinning = new Set();
+    const coverCache = new Map();
+
+    const state = {
+      statuses: new Set(['unplayed']),
+      colState: new Map(),
+      tagState: new Map(),
+      seenIds: new Set()
+    };
+
+    const diag = {
+      answers: [],
+      skipped: [],
+      currentTag: null,
+      finished: false,
+      animating: false
+    };
+
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function preloadCover(gameId) {
+      if (!gameId || coverCache.has(gameId)) return Promise.resolve(coverCache.get(gameId) || '');
+      return window.vnRoulette.getCover(gameId).then((url) => {
+        coverCache.set(gameId, url || '');
+        return url || '';
+      }).catch(() => '');
+    }
+
+    async function loadCoverInto(container, gameId) {
+      const url = await preloadCover(gameId);
+      if (url && container && container.isConnected) {
+        container.innerHTML = `<img src="${url}" alt="cover" />`;
+      }
+    }
+
+    function getFilteredGames() {
+      if (!library) return [];
+      const kw = document.getElementById('keyword').value.trim().toLowerCase();
+      const nsfwMode = document.getElementById('nsfwMode').value;
+      const maxHoursRaw = document.getElementById('maxHours').value.trim();
+      const maxHours = maxHoursRaw === '' ? null : Number(maxHoursRaw);
+
+      const incCols = [...state.colState.entries()].filter(([, v]) => v === 'inc').map(([k]) => k);
+      const excCols = [...state.colState.entries()].filter(([, v]) => v === 'exc').map(([k]) => k);
+      const incTags = [...state.tagState.entries()].filter(([, v]) => v === 'inc').map(([k]) => k);
+      const excTags = [...state.tagState.entries()].filter(([, v]) => v === 'exc').map(([k]) => k);
+
+      return library.games.filter((g) => {
+        if (state.statuses.size > 0 && !state.statuses.has(g.playStatus)) return false;
+        if (nsfwMode === 'sfw' && g.nsfw) return false;
+        if (nsfwMode === 'nsfw' && !g.nsfw) return false;
+        if (maxHours !== null && Number.isFinite(maxHours) && g.playTimeHours > maxHours) return false;
+        if (incCols.length > 0 && !g.collections.some((c) => incCols.includes(c))) return false;
+        if (excCols.length > 0 && g.collections.some((c) => excCols.includes(c))) return false;
+        if (incTags.length > 0 && !incTags.every((t) => g.tags.includes(t))) return false;
+        if (excTags.length > 0 && g.tags.some((t) => excTags.includes(t))) return false;
+        if (kw) {
+          const hay = [g.name, g.originalName, ...g.developers, ...g.tags, ...g.genres, g.description].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+    }
+
+    function computeWeights(games, mode) {
+      if (mode === 'uniform') return games.map(() => 1);
+      if (mode === 'highScore') {
+        return games.map((g) => (typeof g.score === 'number' && g.score > 0 ? 1 + Math.pow(g.score / 5, 2) : 1));
+      }
+      const ts = games.map((g, i) => {
+        const t = Date.parse(g.addDate || g.releaseDate || '');
+        return { i, t: Number.isFinite(t) ? t : null };
+      });
+      const valid = ts.filter((x) => x.t !== null).sort((a, b) => a.t - b.t);
+      const rank = new Map();
+      const denom = Math.max(1, valid.length - 1);
+      valid.forEach((x, idx) => rank.set(x.i, idx / denom));
+      return games.map((_, i) => {
+        if (!rank.has(i)) return 1.5;
+        const n = rank.get(i);
+        return mode === 'oldest' ? 1 + (1 - n) * 4 : 1 + n * 4;
+      });
+    }
+
+    function weightedSample(games, count, mode) {
+      const pool = [...games];
+      const weights = computeWeights(pool, mode);
+      const out = [];
+      const target = Math.min(count, pool.length);
+      for (let k = 0; k < target; k++) {
+        let sum = 0;
+        for (const w of weights) sum += w;
+        let r = Math.random() * sum;
+        let idx = pool.length - 1;
+        for (let i = 0; i < weights.length; i++) {
+          r -= weights[i];
+          if (r <= 0) { idx = i; break; }
+        }
+        out.push(pool[idx]);
+        pool.splice(idx, 1);
+        weights.splice(idx, 1);
+      }
+      return out;
+    }
+
+    function pickRandomName(pool, excludeName) {
+      if (!pool.length) return '...';
+      if (pool.length === 1) return pool[0].name;
+      for (let tries = 0; tries < 5; tries++) {
+        const candidate = pool[Math.floor(Math.random() * pool.length)].name;
+        if (candidate !== excludeName) return candidate;
+      }
+      return pool[0].name;
+    }
+
+    function updatePoolInfo() {
+      const list = getFilteredGames();
+      const avail = list.filter((g) => !state.seenIds.has(g.id)).length;
+      document.getElementById('poolInfo').textContent = `候选池：${list.length} 部（未抽过：${avail} 部）`;
+      document.getElementById('seenCount').textContent = String(state.seenIds.size);
+      if (activeTab === 'diagnosis') {
+        renderDiagnosisStep();
+      }
+    }
+
+    function renderFilterChips() {
+      const statusBox = document.getElementById('statusChips');
+      statusBox.innerHTML = '';
+      for (const [key, label] of Object.entries(STATUS_LABELS)) {
+        const count = library?.summary?.byStatus?.[key] || 0;
+        const el = document.createElement('span');
+        el.className = 'chip' + (state.statuses.has(key) ? ' active' : '');
+        el.textContent = `${label} (${count})`;
+        el.onclick = () => {
+          if (state.statuses.has(key)) state.statuses.delete(key);
+          else state.statuses.add(key);
+          renderFilterChips();
+          updatePoolInfo();
+        };
+        statusBox.appendChild(el);
+      }
+
+      const colBox = document.getElementById('collectionChips');
+      colBox.innerHTML = '';
+      const cols = library?.summary?.collections || [];
+      if (cols.length === 0) {
+        colBox.innerHTML = '<span class="sub">暂无合集</span>';
+      } else {
+        for (const name of cols) {
+          const st = state.colState.get(name);
+          const el = document.createElement('span');
+          el.className = 'chip' + (st === 'inc' ? ' active' : st === 'exc' ? ' exclude' : '');
+          el.textContent = (st === 'exc' ? '排除: ' : '') + name;
+          el.onclick = () => {
+            if (!st) state.colState.set(name, 'inc');
+            else if (st === 'inc') state.colState.set(name, 'exc');
+            else state.colState.delete(name);
+            renderFilterChips();
+            updatePoolInfo();
+          };
+          colBox.appendChild(el);
+        }
+      }
+
+      const tagBox = document.getElementById('tagChips');
+      tagBox.innerHTML = '';
+      const tags = (library?.summary?.topTags || []).slice(0, 22);
+      for (const { tag, count } of tags) {
+        const st = state.tagState.get(tag);
+        const el = document.createElement('span');
+        el.className = 'chip' + (st === 'inc' ? ' active' : st === 'exc' ? ' exclude' : '');
+        el.textContent = `${st === 'exc' ? '排除: ' : ''}${tag} (${count})`;
+        el.onclick = () => {
+          if (!st) state.tagState.set(tag, 'inc');
+          else if (st === 'inc') state.tagState.set(tag, 'exc');
+          else state.tagState.delete(tag);
+          renderFilterChips();
+          updatePoolInfo();
+        };
+        tagBox.appendChild(el);
+      }
+    }
+
+    function setDrawButtonsDisabled(disabled) {
+      document.getElementById('btnPick1').disabled = disabled;
+      document.getElementById('btnPick3').disabled = disabled;
+    }
+
+    // ─── Mode 1: Single Draw Ceremony ────────────────────────────────────
+
+    function buildSingleHeroCard(g) {
+      const card = document.createElement('div');
+      card.className = 'game-card single-hero reveal-enter';
+      card.innerHTML = `
+        <div class="cover-wrap"><span>无封面</span></div>
+        <div class="game-body">
+          <div class="game-title">${escapeHtml(g.name)}</div>
+          ${g.originalName && g.originalName !== g.name ? `<div class="game-orig">${escapeHtml(g.originalName)}</div>` : ''}
+          <div class="meta">
+            <span>${escapeHtml(STATUS_LABELS[g.playStatus] || g.playStatus)}</span>
+            <span>${g.playTimeHours}h</span>
+            ${g.score > 0 ? `<span>★ ${g.score}</span>` : ''}
+            ${g.releaseDate ? `<span>${escapeHtml(g.releaseDate.slice(0, 10))}</span>` : ''}
+            ${g.developers.length ? `<span>${escapeHtml(g.developers[0])}</span>` : ''}
+          </div>
+          ${g.tags.length ? `<div class="tags">${g.tags.slice(0, 8).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('')}</div>` : ''}
+          ${g.description ? `<div class="desc">${escapeHtml(g.description)}</div>` : ''}
+          <div class="game-actions"></div>
+        </div>
+      `;
+
+      loadCoverInto(card.querySelector('.cover-wrap'), g.id);
+
+      const actions = card.querySelector('.game-actions');
+      const launchBtn = document.createElement('button');
+      launchBtn.className = 'primary';
+      launchBtn.textContent = '在 Vnite 中启动';
+      launchBtn.onclick = async () => {
+        await window.vnRoulette.launchGame(g.id);
+        showToast(`已请求 Vnite 启动：${g.name}`);
+      };
+      actions.appendChild(launchBtn);
+
+      if (g.bgmId) {
+        const b = document.createElement('button');
+        b.textContent = 'BGM';
+        b.onclick = () => window.vnRoulette.openExternal(`https://bgm.tv/subject/${g.bgmId}`);
+        actions.appendChild(b);
+      }
+      if (g.vndbId) {
+        const v = document.createElement('button');
+        v.textContent = 'VNDB';
+        v.onclick = () => window.vnRoulette.openExternal(`https://vndb.org/${encodeURIComponent(g.vndbId)}`);
+        actions.appendChild(v);
+      }
+
+      return card;
+    }
+
+    async function runSingleCeremony(chosen, pool, runId) {
+      const box = document.getElementById('results');
+      const useAnim = document.getElementById('enableAnim').checked;
+
+      preloadCover(chosen.id);
+
+      if (!useAnim || pool.length <= 1) {
+        box.innerHTML = '';
+        box.appendChild(buildSingleHeroCard(chosen));
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="single-stage" id="singleStage">
+          <div class="single-stage-kicker" id="singleKicker">VN ROULETTE · SPINNING</div>
+          <div class="single-stage-prev" id="singlePrev"></div>
+          <div class="single-stage-title" id="singleTitle">...</div>
+          <div class="single-stage-next" id="singleNext"></div>
+        </div>
+      `;
+
+      const stage = document.getElementById('singleStage');
+      const kicker = document.getElementById('singleKicker');
+      const prevEl = document.getElementById('singlePrev');
+      const titleEl = document.getElementById('singleTitle');
+      const nextEl = document.getElementById('singleNext');
+
+      const delays = [42, 46, 52, 60, 72, 88, 108, 135, 170, 215];
+      let lastTitle = '';
+      for (const d of delays) {
+        if (runId !== stageRunId) return;
+        const curr = pickRandomName(pool, lastTitle);
+        prevEl.textContent = lastTitle || pickRandomName(pool, curr);
+        titleEl.textContent = curr;
+        nextEl.textContent = pickRandomName(pool, curr);
+        lastTitle = curr;
+        await sleep(d);
+      }
+      if (runId !== stageRunId) return;
+
+      kicker.textContent = '✦ 今日开坑揭晓 ✦';
+      titleEl.textContent = chosen.name;
+      stage.classList.add('revealed');
+      await sleep(680);
+      if (runId !== stageRunId) return;
+
+      stage.classList.add('exiting');
+      await sleep(240);
+      if (runId !== stageRunId) return;
+
+      box.innerHTML = '';
+      box.appendChild(buildSingleHeroCard(chosen));
+    }
+
+    // ─── Mode 1: 3-Reel Slot Machine ─────────────────────────────────────
+
+    function buildSlotCardContent(g, options = {}) {
+      const { slotIdx = null, matchPct = null, matchedLikes = [], avoidedNopes = [] } = options;
+      const wrap = document.createElement('div');
+      wrap.className = 'slot-card reveal-enter';
+
+      const tagHtml = matchedLikes.length || avoidedNopes.length
+        ? `${matchedLikes.slice(0, 4).map((t) => `<span class="tag" style="border-color:var(--rose);color:var(--rose)">♥ ${escapeHtml(t)}</span>`).join('')}${avoidedNopes.slice(0, 2).map((t) => `<span class="tag">✓ 避开 ${escapeHtml(t)}</span>`).join('')}`
+        : (g.tags || []).slice(0, 5).map((t) => `<span class="tag">${escapeHtml(t)}</span>`).join('');
+
+      wrap.innerHTML = `
+        <div class="slot-cover-box"><span>无封面</span></div>
+        ${matchPct !== null ? `<div><span class="match-badge">✦ 匹配度 ${matchPct}%</span></div>` : ''}
+        <div class="game-title">${escapeHtml(g.name)}</div>
+        ${g.originalName && g.originalName !== g.name ? `<div class="game-orig">${escapeHtml(g.originalName)}</div>` : ''}
+        <div class="meta">
+          <span>${escapeHtml(STATUS_LABELS[g.playStatus] || g.playStatus)}</span>
+          <span>${g.playTimeHours}h</span>
+          ${g.score > 0 ? `<span>★ ${g.score}</span>` : ''}
+          ${g.developers.length ? `<span>${escapeHtml(g.developers[0])}</span>` : ''}
+        </div>
+        ${tagHtml ? `<div class="tags">${tagHtml}</div>` : ''}
+        ${g.description ? `<div class="desc">${escapeHtml(g.description)}</div>` : ''}
+        <div class="game-actions"></div>
+      `;
+
+      loadCoverInto(wrap.querySelector('.slot-cover-box'), g.id);
+
+      const actions = wrap.querySelector('.game-actions');
+      const launchBtn = document.createElement('button');
+      launchBtn.className = 'primary';
+      launchBtn.textContent = slotIdx !== null ? '启动' : '在 Vnite 中启动';
+      launchBtn.onclick = async () => {
+        await window.vnRoulette.launchGame(g.id);
+        showToast(`已请求 Vnite 启动：${g.name}`);
+      };
+      actions.appendChild(launchBtn);
+
+      if (slotIdx !== null) {
+        const respinBtn = document.createElement('button');
+        respinBtn.textContent = '换掉这张';
+        respinBtn.onclick = () => respinSlot(slotIdx);
+        actions.appendChild(respinBtn);
+      }
+
+      if (g.bgmId) {
+        const b = document.createElement('button');
+        b.textContent = 'BGM';
+        b.onclick = () => window.vnRoulette.openExternal(`https://bgm.tv/subject/${g.bgmId}`);
+        actions.appendChild(b);
+      }
+      if (g.vndbId) {
+        const v = document.createElement('button');
+        v.textContent = 'VNDB';
+        v.onclick = () => window.vnRoulette.openExternal(`https://vndb.org/${encodeURIComponent(g.vndbId)}`);
+        actions.appendChild(v);
+      }
+
+      return wrap;
+    }
+
+    async function spinSingleSlotColumn(slotCol, slotIdx, chosen, pool, runId, extraSteps = 0) {
+      const body = slotCol.querySelector('.slot-body');
+      const useAnim = document.getElementById('enableAnim').checked;
+
+      preloadCover(chosen.id);
+
+      if (!useAnim || pool.length <= 1) {
+        slotCol.classList.remove('spinning');
+        slotCol.classList.add('locked');
+        body.innerHTML = '';
+        body.appendChild(buildSlotCardContent(chosen, { slotIdx }));
+        return;
+      }
+
+      slotCol.classList.remove('locked');
+      slotCol.classList.add('spinning');
+      body.innerHTML = `
+        <div class="slot-reel-view">
+          <div class="slot-reel-status">SPINNING</div>
+          <div class="slot-ghost slot-prev"></div>
+          <div class="slot-payline">
+            <div class="slot-center-title">...</div>
+          </div>
+          <div class="slot-ghost slot-next"></div>
+        </div>
+      `;
+
+      const reelView = body.querySelector('.slot-reel-view');
+      const statusEl = body.querySelector('.slot-reel-status');
+      const prevEl = body.querySelector('.slot-prev');
+      const centerEl = body.querySelector('.slot-center-title');
+      const nextEl = body.querySelector('.slot-next');
+
+      const delays = [];
+      for (let i = 0; i < extraSteps; i++) delays.push(46);
+      delays.push(46, 52, 60, 72, 88, 110, 140, 185);
+
+      let last = '';
+      for (const d of delays) {
+        if (runId !== stageRunId) return;
+        const curr = pickRandomName(pool, last);
+        prevEl.textContent = last || pickRandomName(pool, curr);
+        centerEl.textContent = curr;
+        nextEl.textContent = pickRandomName(pool, curr);
+        last = curr;
+        await sleep(d);
+      }
+      if (runId !== stageRunId) return;
+
+      slotCol.classList.remove('spinning');
+      slotCol.classList.add('locked');
+      statusEl.textContent = '✦ LOCKED ✦';
+      centerEl.textContent = chosen.name;
+      reelView.classList.add('revealed');
+      await sleep(500);
+      if (runId !== stageRunId) return;
+
+      reelView.classList.add('exiting');
+      await sleep(200);
+      if (runId !== stageRunId) return;
+
+      body.innerHTML = '';
+      body.appendChild(buildSlotCardContent(chosen, { slotIdx }));
+    }
+
+    async function runSlotMachineCeremony(chosenList, pool, runId) {
+      const box = document.getElementById('results');
+      box.innerHTML = '';
+      const grid = document.createElement('div');
+      grid.className = 'slot-machine';
+
+      const cols = chosenList.map((_, idx) => {
+        const col = document.createElement('div');
+        col.className = 'slot-col';
+        col.dataset.slotIndex = String(idx);
+        col.innerHTML = `
+          <div class="slot-head">
+            <span>SLOT 0${idx + 1}</span>
+            <span class="slot-lamp"></span>
+          </div>
+          <div class="slot-body"></div>
+        `;
+        grid.appendChild(col);
+        return col;
+      });
+      box.appendChild(grid);
+
+      const tasks = cols.map((col, idx) =>
+        spinSingleSlotColumn(col, idx, chosenList[idx], pool, runId, idx * 6)
+      );
+      await Promise.all(tasks);
+    }
+
+    async function respinSlot(slotIdx) {
+      if (globalSpinning || slotSpinning.has(slotIdx)) return;
+      const filtered = getFilteredGames();
+      const shownIds = new Set(currentPicks.map((x) => x.id));
+      let pool = filtered.filter((g) => !state.seenIds.has(g.id) && !shownIds.has(g.id));
+      if (pool.length === 0) {
+        pool = filtered.filter((g) => !shownIds.has(g.id));
+        if (pool.length === 0) {
+          showToast('当前候选池已没有其他可换作品');
+          return;
+        }
+        state.seenIds.clear();
+        shownIds.forEach((id) => state.seenIds.add(id));
+      }
+
+      const mode = document.getElementById('weightMode').value;
+      const [replacement] = weightedSample(pool, 1, mode);
+      state.seenIds.add(replacement.id);
+      currentPicks[slotIdx] = replacement;
+      updatePoolInfo();
+
+      const col = document.querySelector(`.slot-col[data-slot-index="${slotIdx}"]`);
+      if (!col) return;
+
+      const myRun = stageRunId;
+      slotSpinning.add(slotIdx);
+      try {
+        await spinSingleSlotColumn(col, slotIdx, replacement, filtered, myRun, 2);
+      } finally {
+        slotSpinning.delete(slotIdx);
+      }
+    }
+
+    async function spinPick(n) {
+      if (globalSpinning) return;
+      const filtered = getFilteredGames();
+      const box = document.getElementById('results');
+      if (filtered.length === 0) {
+        currentPicks = [];
+        box.innerHTML = '<div class="sub">当前条件下没有候选作品，请放宽筛选或重置全部筛选。</div>';
+        return;
+      }
+
+      let pool = filtered.filter((g) => !state.seenIds.has(g.id));
+      if (pool.length === 0) {
+        state.seenIds.clear();
+        pool = filtered;
+        showToast('本轮候选已抽完，已自动重置跳过池');
+      }
+
+      const mode = document.getElementById('weightMode').value;
+      const chosen = weightedSample(pool, n, mode);
+      chosen.forEach((g) => state.seenIds.add(g.id));
+      currentPicks = chosen;
+      drawMode = n > 1 ? 'slots' : 'single';
+      updatePoolInfo();
+
+      const myRun = ++stageRunId;
+      slotSpinning.clear();
+      globalSpinning = true;
+      setDrawButtonsDisabled(true);
+      try {
+        if (drawMode === 'single') {
+          await runSingleCeremony(chosen[0], filtered, myRun);
+        } else {
+          await runSlotMachineCeremony(chosen, filtered, myRun);
+        }
+      } finally {
+        if (myRun === stageRunId) {
+          globalSpinning = false;
+          setDrawButtonsDisabled(false);
+        }
+      }
+    }
+
+    // ─── Mode 2: Unified Portrait Slot Tag Filter ────────────────────────
+
+    function rankDiagnosis(games) {
+      const exact = document.getElementById('diagExactMode').checked;
+      const likes = diag.answers.filter((a) => a.choice === 'like').map((a) => a.tag);
+      const nopes = diag.answers.filter((a) => a.choice === 'nope').map((a) => a.tag);
+
+      let list = games;
+      if (exact) {
+        list = games.filter((g) => {
+          const set = new Set(g.featureTags || g.tags || []);
+          for (const t of likes) if (!set.has(t)) return false;
+          for (const t of nopes) if (set.has(t)) return false;
+          return true;
+        });
+      }
+
+      const scored = list.map((g) => {
+        const set = new Set(g.featureTags || g.tags || []);
+        const matchedLikes = likes.filter((t) => set.has(t));
+        const avoidedNopes = nopes.filter((t) => !set.has(t));
+        const hitNopes = nopes.filter((t) => set.has(t));
+
+        const score =
+          matchedLikes.length * 3 -
+          (likes.length - matchedLikes.length) * 1.5 +
+          avoidedNopes.length * 0.8 -
+          hitNopes.length * 3.5;
+
+        const maxP = Math.max(1, likes.length * 3 + nopes.length * 0.8);
+        const minP = -(likes.length * 1.5 + nopes.length * 3.5);
+        const pct = diag.answers.length === 0
+          ? 100
+          : Math.max(0, Math.min(100, Math.round(((score - minP) / (maxP - minP || 1)) * 100)));
+
+        return { game: g, score, matchPct: pct, matchedLikes, avoidedNopes, hitNopes };
+      });
+
+      scored.sort((a, b) => b.score - a.score || b.matchedLikes.length - a.matchedLikes.length || (b.game.score || 0) - (a.game.score || 0));
+      return scored;
+    }
+
+    function pickNextDiagTag(games) {
+      const exact = document.getElementById('diagExactMode').checked;
+      const used = new Set([...diag.answers.map((a) => a.tag), ...diag.skipped]);
+      const ranked = rankDiagnosis(games);
+      const pool = exact ? ranked.map((r) => r.game) : ranked.slice(0, Math.min(80, ranked.length)).map((r) => r.game);
+      if (pool.length <= 1) return null;
+
+      const counts = new Map();
+      for (const g of pool) {
+        for (const t of g.featureTags || g.tags || []) {
+          if (used.has(t)) continue;
+          counts.set(t, (counts.get(t) || 0) + 1);
+        }
+      }
+
+      let best = null;
+      let bestVal = -Infinity;
+      for (const [tag, count] of counts.entries()) {
+        if (count <= 0 || count >= pool.length) continue;
+        const p = count / pool.length;
+        const val = 4 * p * (1 - p) + Math.random() * 0.04;
+        if (val > bestVal) {
+          bestVal = val;
+          best = { tag, count, total: pool.length };
+        }
+      }
+      return best;
+    }
+
+    function resetDiagnosis() {
+      diag.answers = [];
+      diag.skipped = [];
+      diag.currentTag = null;
+      diag.finished = false;
+      diag.animating = false;
+      renderDiagnosisStep();
+    }
+
+    function renderDiagnosisHistory() {
+      const box = document.getElementById('diagHistory');
+      box.innerHTML = diag.answers
+        .map((a) => `<span class="h-pill ${a.choice}">${a.choice === 'like' ? '♥ ' : '✕ '}${escapeHtml(a.tag)}</span>`)
+        .join('');
+      document.getElementById('btnDiagUndo').disabled = diag.answers.length === 0;
+      document.getElementById('btnDiagRevealUndo').disabled = diag.answers.length === 0;
+    }
+
+    function attachSwipeToTagCard(card) {
+      const stampLike = card.querySelector('.tarot-stamp.like');
+      const stampNope = card.querySelector('.tarot-stamp.nope');
+      let startX = null;
+      let dx = 0;
+
+      card.addEventListener('pointerdown', (e) => {
+        if (diag.animating) return;
+        startX = e.clientX;
+        dx = 0;
+        card.setPointerCapture(e.pointerId);
+        card.style.transition = 'none';
+      });
+      card.addEventListener('pointermove', (e) => {
+        if (startX === null) return;
+        dx = e.clientX - startX;
+        card.style.transform = `translateX(${dx}px) rotate(${dx * 0.06}deg)`;
+        stampLike.style.opacity = dx > 20 ? String(Math.min(1, (dx - 20) / 70)) : '0';
+        stampNope.style.opacity = dx < -20 ? String(Math.min(1, (-dx - 20) / 70)) : '0';
+      });
+      card.addEventListener('pointerup', () => {
+        if (startX === null) return;
+        startX = null;
+        card.style.transition = 'transform .18s ease, opacity .18s ease';
+        if (dx > 85) {
+          answerDiagnosis('like');
+        } else if (dx < -85) {
+          answerDiagnosis('nope');
+        } else {
+          card.style.transform = '';
+          stampLike.style.opacity = '0';
+          stampNope.style.opacity = '0';
+        }
+      });
+      card.addEventListener('pointercancel', () => {
+        startX = null;
+        dx = 0;
+        card.style.transition = 'transform .18s ease, opacity .18s ease';
+        card.style.transform = '';
+        stampLike.style.opacity = '0';
+        stampNope.style.opacity = '0';
+      });
+    }
+
+    function renderDiagnosisResult() {
+      const slotCol = document.getElementById('diagSlotCol');
+      const slotTitle = document.getElementById('diagSlotTitle');
+      const slotBody = document.getElementById('diagSlotBody');
+      const runnersArea = document.getElementById('diagRunnersArea');
+
+      document.getElementById('diagQuizControls').classList.add('hidden');
+      document.getElementById('diagRevealControls').classList.remove('hidden');
+      document.getElementById('diagSideLeft').classList.add('muted');
+      document.getElementById('diagSideRight').classList.add('muted');
+      document.getElementById('diagFill').style.width = '100%';
+      renderDiagnosisHistory();
+
+      const ranked = rankDiagnosis(getFilteredGames());
+      document.getElementById('diagRemain').textContent = String(ranked.length);
+
+      if (!ranked.length) {
+        slotCol.classList.remove('spinning', 'locked');
+        slotTitle.textContent = 'NO MATCH';
+        slotBody.innerHTML = '<div class="slot-tag-card" style="cursor:default"><div class="sub">当前条件下没有匹配的作品<br>可撤销上一步、重新开始或关闭严格淘汰模式</div></div>';
+        runnersArea.classList.add('hidden');
+        return;
+      }
+
+      const top = ranked[0];
+      const runners = ranked.slice(1, 7);
+
+      // Put Top 1 directly into the central vertical slot!
+      slotCol.classList.remove('spinning');
+      slotCol.classList.add('locked');
+      slotTitle.textContent = `✦ TOP 1 · 匹配度 ${top.matchPct}%`;
+      slotBody.innerHTML = '';
+      slotBody.appendChild(
+        buildSlotCardContent(top.game, {
+          slotIdx: null,
+          matchPct: top.matchPct,
+          matchedLikes: top.matchedLikes,
+          avoidedNopes: top.avoidedNopes
+        })
+      );
+
+      // Put runner-up candidates below the slot
+      if (runners.length) {
+        runnersArea.classList.remove('hidden');
+        runnersArea.innerHTML = '<div class="sub" style="margin-bottom:8px;font-weight:700">其他高匹配候选列表</div>';
+        runners.forEach((r, i) => {
+          const row = document.createElement('div');
+          row.className = 'runner-row';
+          row.innerHTML = `
+            <span style="color:var(--gold);font-weight:700;min-width:28px">#${i + 2}</span>
+            <div class="runner-cover"></div>
+            <div style="flex:1;min-width:0">
+              <div style="font-weight:700;font-size:14px">${escapeHtml(r.game.name)}</div>
+              <div class="sub">${escapeHtml((r.game.tags || []).slice(0, 7).join(' / '))}</div>
+            </div>
+            <span style="color:var(--rose);font-weight:700;font-size:13px">${r.matchPct}%</span>
+            <button style="padding:5px 11px;font-size:12px">启动</button>
+          `;
+          loadCoverInto(row.querySelector('.runner-cover'), r.game.id);
+          row.querySelector('button').onclick = async () => {
+            await window.vnRoulette.launchGame(r.game.id);
+            showToast(`已请求 Vnite 启动：${r.game.name}`);
+          };
+          runnersArea.appendChild(row);
+        });
+      } else {
+        runnersArea.classList.add('hidden');
+      }
+    }
+
+    function renderDiagnosisStep() {
+      const games = getFilteredGames();
+      if (diag.finished || diag.answers.length >= DIAG_MAX_QUESTIONS) {
+        renderDiagnosisResult();
+        return;
+      }
+
+      const ranked = rankDiagnosis(games);
+      const next = pickNextDiagTag(games);
+      if (!next || ranked.length <= 1) {
+        renderDiagnosisResult();
+        return;
+      }
+
+      diag.currentTag = next;
+      const slotCol = document.getElementById('diagSlotCol');
+      const slotTitle = document.getElementById('diagSlotTitle');
+      const slotBody = document.getElementById('diagSlotBody');
+
+      document.getElementById('diagQuizControls').classList.remove('hidden');
+      document.getElementById('diagRevealControls').classList.add('hidden');
+      document.getElementById('diagRunnersArea').classList.add('hidden');
+      document.getElementById('diagSideLeft').classList.remove('muted');
+      document.getElementById('diagSideRight').classList.remove('muted');
+
+      const step = diag.answers.length + 1;
+      document.getElementById('diagQNum').textContent = `Q.${String(step).padStart(2, '0')} / ${DIAG_MAX_QUESTIONS}`;
+      document.getElementById('diagFill').style.width = `${Math.round(((step - 1) / DIAG_MAX_QUESTIONS) * 100)}%`;
+      document.getElementById('diagRemain').textContent = String(ranked.length);
+
+      slotCol.classList.remove('locked');
+      slotCol.classList.add('spinning');
+      slotTitle.textContent = `TAG SLOT · Q.${String(step).padStart(2, '0')}`;
+
+      slotBody.innerHTML = '';
+      const card = document.createElement('div');
+      card.className = 'slot-tag-card reveal-enter';
+      card.id = 'activeTagCard';
+      card.innerHTML = `
+        <span class="tarot-stamp like">LIKE</span>
+        <span class="tarot-stamp nope">NOPE</span>
+        <div class="slot-tag-kicker">✦ TAG FILTER ✦</div>
+        <div class="slot-tag-word">${escapeHtml(next.tag)}</div>
+        <div class="slot-tag-ratio">当前候选中有 <b>${next.count}</b> / ${next.total} 部包含此标签</div>
+        <div class="slot-tag-hint">← 左滑 NOPE · 右滑 LIKE →</div>
+      `;
+      attachSwipeToTagCard(card);
+      slotBody.appendChild(card);
+
+      renderDiagnosisHistory();
+    }
+
+    function answerDiagnosis(choice) {
+      if (!diag.currentTag || diag.finished || diag.animating) return;
+      const card = document.getElementById('activeTagCard');
+      if (!card) return;
+
+      diag.animating = true;
+      const stamp = card.querySelector(choice === 'like' ? '.tarot-stamp.like' : '.tarot-stamp.nope');
+      if (stamp) stamp.style.opacity = '1';
+      card.style.transform = choice === 'like' ? 'translateX(130px) rotate(11deg)' : 'translateX(-130px) rotate(-11deg)';
+      card.style.opacity = '0';
+
+      const tag = diag.currentTag.tag;
+      setTimeout(() => {
+        diag.animating = false;
+        diag.answers.push({ tag, choice });
+        renderDiagnosisStep();
+      }, 175);
+    }
+
+    function skipDiagnosis() {
+      if (!diag.currentTag || diag.finished || diag.animating) return;
+      diag.skipped.push(diag.currentTag.tag);
+      renderDiagnosisStep();
+    }
+
+    function undoDiagnosis() {
+      if (diag.answers.length === 0 || diag.animating) return;
+      diag.finished = false;
+      diag.answers.pop();
+      renderDiagnosisStep();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.getElementById('tabRoulette').classList.toggle('active', tab === 'roulette');
+      document.getElementById('tabDiagnosis').classList.toggle('active', tab === 'diagnosis');
+      document.getElementById('panelRoulette').classList.toggle('hidden', tab !== 'roulette');
+      document.getElementById('panelDiagnosis').classList.toggle('hidden', tab !== 'diagnosis');
+      if (tab === 'diagnosis') renderDiagnosisStep();
+    }
+
+    function resetAllFilters() {
+      state.statuses.clear();
+      state.colState.clear();
+      state.tagState.clear();
+      state.seenIds.clear();
+      document.getElementById('keyword').value = '';
+      document.getElementById('nsfwMode').value = 'all';
+      document.getElementById('maxHours').value = '';
+      renderFilterChips();
+      updatePoolInfo();
+      if (activeTab === 'diagnosis') resetDiagnosis();
+      showToast('已重置全部筛选（含游玩状态）与跳过池');
+    }
+
+    async function loadLibrary() {
+      coverCache.clear();
+      library = await window.vnRoulette.getLibrary();
+      const s = library.summary;
+      document.getElementById('statsText').textContent =
+        `共 ${s.totalGames} 部 | 累计游玩 ${s.totalPlayHours} 小时 | 刷新于 ${new Date(library.loadedAt).toLocaleTimeString('zh-CN', { hour12: false })}`;
+      renderFilterChips();
+      updatePoolInfo();
+    }
+
+    document.getElementById('tabRoulette').onclick = () => switchTab('roulette');
+    document.getElementById('tabDiagnosis').onclick = () => switchTab('diagnosis');
+    document.getElementById('btnPick1').onclick = () => spinPick(1);
+    document.getElementById('btnPick3').onclick = () => spinPick(3);
+    document.getElementById('btnClearSeen').onclick = () => { state.seenIds.clear(); updatePoolInfo(); showToast('已清空本轮跳过池'); };
+    document.getElementById('btnResetAll').onclick = resetAllFilters;
+    document.getElementById('btnRefresh').onclick = () => loadLibrary().then(() => showToast('库存已刷新'));
+    document.getElementById('btnDiagLike').onclick = () => answerDiagnosis('like');
+    document.getElementById('btnDiagNope').onclick = () => answerDiagnosis('nope');
+    document.getElementById('btnDiagSkip').onclick = skipDiagnosis;
+    document.getElementById('btnDiagUndo').onclick = undoDiagnosis;
+    document.getElementById('btnDiagRevealUndo').onclick = undoDiagnosis;
+    document.getElementById('btnDiagRestart').onclick = resetDiagnosis;
+    document.getElementById('btnDiagRevealRestart').onclick = resetDiagnosis;
+    document.getElementById('btnDiagShowNow').onclick = () => { diag.finished = true; renderDiagnosisResult(); };
+    document.getElementById('diagExactMode').onchange = renderDiagnosisStep;
+    document.getElementById('keyword').oninput = updatePoolInfo;
+    document.getElementById('nsfwMode').onchange = updatePoolInfo;
+    document.getElementById('maxHours').oninput = updatePoolInfo;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.key === 'Escape') { window.vnRoulette.closeWindow(); return; }
+      if (activeTab === 'diagnosis' && !diag.finished) {
+        if (e.key === 'ArrowRight') answerDiagnosis('like');
+        else if (e.key === 'ArrowLeft') answerDiagnosis('nope');
+        else if (e.key === 'ArrowDown') skipDiagnosis();
+        else if (e.key === 'z' || e.key === 'Z') undoDiagnosis();
+      }
+    });
+
+    loadLibrary();
+  </script>
+</body>
+</html>
