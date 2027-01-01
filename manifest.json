@@ -16,8 +16,18 @@
   "keywords": ["roulette", "random", "galgame", "vn", "diagnosis"],
   "configuration": [
     {
+      "id": "showTitlebarEntry",
+      "title": "库存页面显示「随机开坑」入口",
+      "description": "默认开启；在库存页面顶部工具栏末尾追加「随机开坑」快捷按钮。如遇排版异常可关闭此开关回退。",
+      "type": "boolean",
+      "default": true,
+      "controlOptions": {
+        "controlType": "switch"
+      }
+    },
+    {
       "id": "openNow",
-      "title": "打开「随机开坑」窗口",
+      "title": "手动打开「随机开坑」窗口",
       "description": "打开此开关将弹出「随机开坑」独立窗口，开关会在弹出前自动复原。",
       "type": "boolean",
       "default": false,
