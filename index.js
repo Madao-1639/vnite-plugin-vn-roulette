@@ -18,6 +18,7 @@ const IPC_CLOSE_WINDOW = 'vn-roulette:close-window'
 
 let pluginApi = null
 let rouletteWin = null
+let rouletteView = null
 let registeredHotkey = ''
 let pollTimer = null
 const coverCache = new Map()
@@ -30,8 +31,19 @@ function normalizeHotkey(hk) {
   return String(hk || '').trim()
 }
 
+const ROULETTE_WIN_TITLE = '随机开坑 / VN Roulette'
+const ROULETTE_WIN_BOUNDS = { width: 1280, height: 820, minWidth: 760, minHeight: 580 }
+const ROULETTE_WEB_PREFERENCES = {
+  preload: path.join(__dirname, 'preload.js'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: false
+}
+
 function openRouletteWindow() {
-  const { BrowserWindow } = getElectron()
+  const electron = getElectron()
+  const { BrowserWindow, BaseWindow, WebContentsView } = electron
+
   if (rouletteWin && !rouletteWin.isDestroyed()) {
     if (rouletteWin.isMinimized()) rouletteWin.restore()
     rouletteWin.show()
@@ -39,35 +51,115 @@ function openRouletteWindow() {
     return
   }
 
-  rouletteWin = new BrowserWindow({
-    width: 1280,
-    height: 820,
-    minWidth: 760,
-    minHeight: 580,
+  const htmlPath = path.join(__dirname, 'ui.html')
+
+  // 用 BaseWindow + WebContentsView 而不是 BrowserWindow：
+  // Vnite 的 ipcManager.send 只发给 BrowserWindow.getAllWindows()[0]，新开的窗口排在索引 0，
+  // 会让主窗口收不到 db:doc-changed 等 IPC。BaseWindow 不进 BrowserWindow 列表。
+  if (typeof BaseWindow === 'function' && typeof WebContentsView === 'function') {
+    const win = new BaseWindow({
+      ...ROULETTE_WIN_BOUNDS,
+      show: false,
+      title: ROULETTE_WIN_TITLE,
+      backgroundColor: '#171525',
+      autoHideMenuBar: true
+    })
+    if (typeof win.setTitle === 'function') {
+      win.setTitle(ROULETTE_WIN_TITLE)
+    }
+    if (typeof win.removeMenu === 'function') {
+      win.removeMenu()
+    }
+    const view = new WebContentsView({ webPreferences: ROULETTE_WEB_PREFERENCES })
+    win.contentView.addChildView(view)
+    rouletteWin = win
+    rouletteView = view
+
+    let fitTimer = null
+    const fit = () => {
+      if (win.isDestroyed()) return
+      let width = ROULETTE_WIN_BOUNDS.width
+      let height = ROULETTE_WIN_BOUNDS.height
+      try {
+        const cb = typeof win.getContentBounds === 'function' ? win.getContentBounds() : null
+        if (cb && cb.width > 0 && cb.height > 0) {
+          width = cb.width
+          height = cb.height
+        } else {
+          const wb = win.getBounds()
+          if (wb && wb.width > 0 && wb.height > 0) {
+            width = wb.width
+            height = wb.height
+          }
+        }
+      } catch {
+        // keep default size
+      }
+      try {
+        view.setBounds({ x: 0, y: 0, width, height })
+      } catch {
+        // ignore resize during teardown
+      }
+    }
+    fit()
+    win.on('resize', fit)
+    win.on('show', fit)
+    win.on('maximize', fit)
+    win.on('unmaximize', fit)
+    view.webContents.once('did-finish-load', () => {
+      if (!win.isDestroyed()) {
+        win.maximize()
+        win.show()
+      }
+      fit()
+      fitTimer = setTimeout(() => {
+        fitTimer = null
+        fit()
+      }, 300)
+    })
+    win.on('closed', () => {
+      if (fitTimer) {
+        clearTimeout(fitTimer)
+        fitTimer = null
+      }
+      try {
+        if (view.webContents && !view.webContents.isDestroyed()) view.webContents.destroy()
+      } catch {
+        // ignore
+      }
+      if (rouletteView === view) rouletteView = null
+      if (rouletteWin === win) rouletteWin = null
+    })
+    view.webContents.loadFile(htmlPath).catch((err) => {
+      console.error('[VN-Roulette] Failed to load ui.html:', err)
+    })
+    return
+  }
+
+  // 回退：没有 BaseWindow/WebContentsView 的旧版 Electron
+  const win = new BrowserWindow({
+    ...ROULETTE_WIN_BOUNDS,
     show: false,
-    title: '随机开坑 / VN Roulette',
+    title: ROULETTE_WIN_TITLE,
     backgroundColor: '#171525',
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false
+    webPreferences: ROULETTE_WEB_PREFERENCES
+  })
+  rouletteWin = win
+  rouletteView = null
+
+  win.once('ready-to-show', () => {
+    if (!win.isDestroyed()) {
+      win.maximize()
+      win.show()
     }
   })
 
-  rouletteWin.once('ready-to-show', () => {
-    if (rouletteWin && !rouletteWin.isDestroyed()) {
-      rouletteWin.maximize()
-      rouletteWin.show()
-    }
+  win.on('closed', () => {
+    if (rouletteWin === win) rouletteWin = null
   })
 
-  rouletteWin.on('closed', () => {
-    rouletteWin = null
-  })
-
-  rouletteWin.loadFile(path.join(__dirname, 'ui.html')).catch((err) => {
+  win.loadFile(htmlPath).catch((err) => {
     console.error('[VN-Roulette] Failed to load ui.html:', err)
   })
 }
@@ -219,10 +311,20 @@ module.exports = {
       }
       registeredHotkey = ''
     }
+    if (rouletteView) {
+      try {
+        if (rouletteView.webContents && !rouletteView.webContents.isDestroyed()) {
+          rouletteView.webContents.destroy()
+        }
+      } catch {
+        // ignore
+      }
+    }
     if (rouletteWin && !rouletteWin.isDestroyed()) {
       rouletteWin.destroy()
-      rouletteWin = null
     }
+    rouletteWin = null
+    rouletteView = null
     coverCache.clear()
     unregisterIpc()
     pluginApi = null
