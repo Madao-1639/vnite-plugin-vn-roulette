@@ -594,10 +594,10 @@
       border-bottom: 1px solid var(--row-sep);
     }
     .runner-row.runner-enter {
-      animation: runnerEnter 280ms cubic-bezier(.16, .9, .3, 1) both;
+      animation: runnerEnter 520ms cubic-bezier(.16, .9, .3, 1) both;
     }
     @keyframes runnerEnter {
-      from { opacity: 0; transform: translateY(10px); }
+      from { opacity: 0; transform: translateY(14px); }
       to { opacity: 1; transform: none; }
     }
     .runner-row:hover { background: var(--row-hover); }
@@ -1507,7 +1507,7 @@
       }
 
       const top = ranked[0];
-      const runners = ranked.slice(1, 7);
+      const runners = ranked.slice(1, 10);
 
       // Put Top 1 directly into the central vertical slot!
       slotCol.classList.remove('spinning');
@@ -1531,7 +1531,7 @@
         runners.forEach((r, i) => {
           const row = document.createElement('div');
           row.className = 'runner-row runner-enter';
-          row.style.animationDelay = `${140 + i * 65}ms`;
+          row.style.animationDelay = `${220 + i * 110}ms`;
           row.innerHTML = `
             <span style="color:var(--gold);font-weight:700;min-width:28px">#${i + 2}</span>
             <div class="runner-cover"></div>
