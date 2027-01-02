@@ -1,0 +1,99 @@
+name: Vnite Compatibility Check
+
+on:
+  schedule:
+    # 每周一北京时间 09:00 自动巡检 ximu3/vnite 是否有新版本
+    - cron: '0 1 * * 1'
+  workflow_dispatch:
+    inputs:
+      vnite_tag:
+        description: '可选：手动指定要检查的 ximu3/vnite tag（留空则自动取最新 Release）'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-compat:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout plugin repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Resolve latest Vnite release tags
+        id: tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.vnite_tag }}
+        run: |
+          if [ -n "$INPUT_TAG" ]; then
+            LATEST="$INPUT_TAG"
+            PREV=""
+          else
+            RELEASES=$(gh api repos/ximu3/vnite/releases?per_page=2 --jq '.[].tag_name')
+            LATEST=$(echo "$RELEASES" | sed -n '1p')
+            PREV=$(echo "$RELEASES" | sed -n '2p')
+          fi
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+          echo "prev=$PREV" >> "$GITHUB_OUTPUT"
+          echo "Checking ximu3/vnite $LATEST (prev: ${PREV:-none})"
+
+      - name: Check if issue already exists for this tag
+        id: dedup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.tags.outputs.latest }}
+        run: |
+          COUNT=$(gh issue list --label "vnite-compat" --state all --search "in:title $LATEST" --json number --jq 'length' || echo 0)
+          echo "exists=$COUNT" >> "$GITHUB_OUTPUT"
+
+      - name: Shallow clone ximu3/vnite
+        if: steps.tags.outputs.latest != ''
+        run: |
+          git clone --depth 1 --branch "${{ steps.tags.outputs.latest }}" https://github.com/ximu3/vnite.git /tmp/vnite-src
+
+      - name: Fetch changed file list from previous release
+        if: steps.tags.outputs.prev != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/ximu3/vnite/compare/${{ steps.tags.outputs.prev }}...${{ steps.tags.outputs.latest }}" --jq '.files[].filename' > /tmp/vnite-changed.txt || true
+
+      - name: Run compatibility contract check
+        id: compat
+        continue-on-error: true
+        run: |
+          ARGS="--vnite-dir /tmp/vnite-src --tag ${{ steps.tags.outputs.latest }} --report /tmp/compat-report.md"
+          if [ -n "${{ steps.tags.outputs.prev }}" ]; then
+            ARGS="$ARGS --prev-tag ${{ steps.tags.outputs.prev }}"
+          fi
+          if [ -f /tmp/vnite-changed.txt ]; then
+            ARGS="$ARGS --changed-files /tmp/vnite-changed.txt"
+          fi
+          node scripts/check-vnite-compat.js $ARGS
+
+      - name: Open GitHub Issue on failure or sensitive file warning
+        if: (steps.compat.outputs.status == 'fail' || steps.compat.outputs.status == 'warn') && steps.dedup.outputs.exists == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.tags.outputs.latest }}
+          STATUS: ${{ steps.compat.outputs.status }}
+        run: |
+          gh label create "vnite-compat" --color "d93f0b" --description "Vnite 上游兼容性检查告警" --force || true
+          if [ "$STATUS" = "fail" ]; then
+            TITLE="[兼容告警] Vnite $LATEST 存在契约破坏，请检查插件适配"
+          else
+            TITLE="[样式复核] Vnite $LATEST 修改了敏感 UI/主题文件，建议实机复核"
+          fi
+          gh issue create --title "$TITLE" --label "vnite-compat" --body-file /tmp/compat-report.md
+
+      - name: Fail job if contract check failed
+        if: steps.compat.outputs.status == 'fail'
+        run: exit 1
