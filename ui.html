@@ -310,11 +310,11 @@
       width: 214px; min-width: 214px; height: 300px;
       border-radius: 10px;
     }
-    .game-card.single-hero .game-title { font-size: 24px; }
-    .game-card.single-hero .game-orig { font-size: 13px; }
-    .game-card.single-hero .meta { font-size: 13px; gap: 12px; margin-top: 2px; }
-    .game-card.single-hero .tag { font-size: 12px; padding: 2px 9px; }
-    .game-card.single-hero .desc { font-size: 13.5px; line-height: 1.65; -webkit-line-clamp: 5; margin-top: 4px; }
+    .game-card.single-hero .game-title { font-size: 26px; }
+    .game-card.single-hero .game-orig { font-size: 14px; }
+    .game-card.single-hero .meta { font-size: 14px; gap: 12px; margin-top: 2px; }
+    .game-card.single-hero .tag { font-size: 12.5px; padding: 3px 10px; }
+    .game-card.single-hero .desc { font-size: 14.5px; line-height: 1.7; -webkit-line-clamp: 5; margin-top: 4px; }
     .game-card.single-hero .game-actions { padding-top: 10px; gap: 10px; }
     .game-card.single-hero .game-actions button { padding: 9px 18px; font-size: 13.5px; border-radius: 10px; }
     @media (max-width: 720px) {
@@ -1042,7 +1042,7 @@
       actions.appendChild(launchBtn);
 
       const detailBtn = document.createElement('button');
-      detailBtn.textContent = '更多';
+      detailBtn.textContent = '详情';
       detailBtn.title = '在 Vnite 中查看游戏详情';
       detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
       actions.appendChild(detailBtn);
@@ -1146,18 +1146,18 @@
       };
       actions.appendChild(launchBtn);
 
+      const detailBtn = document.createElement('button');
+      detailBtn.textContent = '详情';
+      detailBtn.title = '在 Vnite 中查看游戏详情';
+      detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
+      actions.appendChild(detailBtn);
+
       if (slotIdx !== null) {
         const respinBtn = document.createElement('button');
         respinBtn.textContent = '换掉这张';
         respinBtn.onclick = () => respinSlot(slotIdx);
         actions.appendChild(respinBtn);
       }
-
-      const detailBtn = document.createElement('button');
-      detailBtn.textContent = '更多';
-      detailBtn.title = '在 Vnite 中查看游戏详情';
-      detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
-      actions.appendChild(detailBtn);
 
       return wrap;
     }
@@ -1526,8 +1526,8 @@
               <div class="sub">${escapeHtml((r.game.tags || []).slice(0, 7).join(' / '))}</div>
             </div>
             <span style="color:var(--rose);font-weight:700;font-size:13px">${r.matchPct}%</span>
-            <button data-act="detail" title="在 Vnite 中查看游戏详情" style="padding:5px 10px;font-size:12px">更多</button>
-            <button data-act="launch" style="padding:5px 11px;font-size:12px">启动</button>
+            <button class="primary" data-act="launch" style="padding:5px 11px;font-size:12px">启动</button>
+            <button data-act="detail" title="在 Vnite 中查看游戏详情" style="padding:5px 10px;font-size:12px">详情</button>
           `;
           loadCoverInto(row.querySelector('.runner-cover'), r.game.id);
           row.querySelector('[data-act="detail"]').onclick = () => {
