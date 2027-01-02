@@ -515,6 +515,7 @@
     /* Central portrait slot matching Mode 1 slot-col proportions */
     .diag-slot-col {
       width: min(350px, 90vw);
+      scroll-margin-top: 18px;
     }
     .diag-slot-col .slot-body {
       min-height: 508px;
@@ -1521,7 +1522,7 @@
           avoidedNopes: top.avoidedNopes
         })
       );
-      scrollToFocus(slotCol, 'center');
+      scrollToFocus(slotCol, 'start');
 
       // Put runner-up candidates below the slot
       if (runners.length) {
