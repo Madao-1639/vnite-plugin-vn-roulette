@@ -1034,7 +1034,7 @@
       const actions = card.querySelector('.game-actions');
       const launchBtn = document.createElement('button');
       launchBtn.className = 'primary';
-      launchBtn.textContent = '在 Vnite 中启动';
+      launchBtn.textContent = '启动';
       launchBtn.onclick = async () => {
         await window.vnRoulette.launchGame(g.id);
         showToast(`已请求 Vnite 启动：${g.name}`);
@@ -1042,7 +1042,8 @@
       actions.appendChild(launchBtn);
 
       const detailBtn = document.createElement('button');
-      detailBtn.textContent = '查看详情';
+      detailBtn.textContent = '更多';
+      detailBtn.title = '在 Vnite 中查看游戏详情';
       detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
       actions.appendChild(detailBtn);
 
@@ -1138,7 +1139,7 @@
       const actions = wrap.querySelector('.game-actions');
       const launchBtn = document.createElement('button');
       launchBtn.className = 'primary';
-      launchBtn.textContent = slotIdx !== null ? '启动' : '在 Vnite 中启动';
+      launchBtn.textContent = '启动';
       launchBtn.onclick = async () => {
         await window.vnRoulette.launchGame(g.id);
         showToast(`已请求 Vnite 启动：${g.name}`);
@@ -1153,7 +1154,8 @@
       }
 
       const detailBtn = document.createElement('button');
-      detailBtn.textContent = '查看详情';
+      detailBtn.textContent = '更多';
+      detailBtn.title = '在 Vnite 中查看游戏详情';
       detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
       actions.appendChild(detailBtn);
 
@@ -1524,7 +1526,7 @@
               <div class="sub">${escapeHtml((r.game.tags || []).slice(0, 7).join(' / '))}</div>
             </div>
             <span style="color:var(--rose);font-weight:700;font-size:13px">${r.matchPct}%</span>
-            <button data-act="detail" style="padding:5px 10px;font-size:12px">详情</button>
+            <button data-act="detail" title="在 Vnite 中查看游戏详情" style="padding:5px 10px;font-size:12px">更多</button>
             <button data-act="launch" style="padding:5px 11px;font-size:12px">启动</button>
           `;
           loadCoverInto(row.querySelector('.runner-cover'), r.game.id);
