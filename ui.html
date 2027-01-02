@@ -767,6 +767,18 @@
 
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+    function scrollToFocus(target, block = 'center') {
+      if (!target || typeof target.scrollIntoView !== 'function') return;
+      setTimeout(() => {
+        if (!target.isConnected) return;
+        try {
+          target.scrollIntoView({ behavior: 'smooth', block, inline: 'nearest' });
+        } catch {
+          target.scrollIntoView();
+        }
+      }, 24);
+    }
+
     function showToast(msg) {
       const el = document.getElementById('toast');
       el.textContent = msg;
@@ -1006,6 +1018,7 @@
       if (!useAnim || pool.length <= 1) {
         box.innerHTML = '';
         box.appendChild(buildSingleHeroCard(chosen));
+        scrollToFocus(box, 'center');
         return;
       }
 
@@ -1017,6 +1030,7 @@
           <div class="single-stage-next" id="singleNext"></div>
         </div>
       `;
+      scrollToFocus(box, 'center');
 
       const stage = document.getElementById('singleStage');
       const kicker = document.getElementById('singleKicker');
@@ -1199,6 +1213,7 @@
         return col;
       });
       box.appendChild(grid);
+      scrollToFocus(box, 'center');
 
       const tasks = cols.map((col, idx) =>
         spinSingleSlotColumn(col, idx, chosenList[idx], pool, runId, idx * 6)
@@ -1229,6 +1244,7 @@
 
       const col = document.querySelector(`.slot-col[data-slot-index="${slotIdx}"]`);
       if (!col) return;
+      scrollToFocus(col, 'center');
 
       const myRun = stageRunId;
       slotSpinning.add(slotIdx);
@@ -1454,6 +1470,7 @@
           avoidedNopes: top.avoidedNopes
         })
       );
+      scrollToFocus(slotCol, 'center');
 
       // Put runner-up candidates below the slot
       if (runners.length) {
@@ -1574,7 +1591,10 @@
       document.getElementById('tabDiagnosis').classList.toggle('active', tab === 'diagnosis');
       document.getElementById('panelRoulette').classList.toggle('hidden', tab !== 'roulette');
       document.getElementById('panelDiagnosis').classList.toggle('hidden', tab !== 'diagnosis');
-      if (tab === 'diagnosis') renderDiagnosisStep();
+      if (tab === 'diagnosis') {
+        renderDiagnosisStep();
+        scrollToFocus(document.getElementById('diagSlotCol'), 'center');
+      }
     }
 
     function resetAllFilters() {
@@ -1613,8 +1633,14 @@
     document.getElementById('btnDiagSkip').onclick = skipDiagnosis;
     document.getElementById('btnDiagUndo').onclick = undoDiagnosis;
     document.getElementById('btnDiagRevealUndo').onclick = undoDiagnosis;
-    document.getElementById('btnDiagRestart').onclick = resetDiagnosis;
-    document.getElementById('btnDiagRevealRestart').onclick = resetDiagnosis;
+    document.getElementById('btnDiagRestart').onclick = () => {
+      resetDiagnosis();
+      scrollToFocus(document.getElementById('diagSlotCol'), 'center');
+    };
+    document.getElementById('btnDiagRevealRestart').onclick = () => {
+      resetDiagnosis();
+      scrollToFocus(document.getElementById('diagSlotCol'), 'center');
+    };
     document.getElementById('btnDiagShowNow').onclick = () => { diag.finished = true; renderDiagnosisResult(); };
     document.getElementById('diagExactMode').onchange = renderDiagnosisStep;
     document.getElementById('keyword').oninput = updatePoolInfo;

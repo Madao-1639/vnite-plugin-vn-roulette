@@ -129,7 +129,7 @@ function buildMountTitlebarEntryScript(show = true) {
   return buildMountHostUiScript({
     ipcOpenChannel: IPC_OPEN_WINDOW,
     showTitlebarEntry: Boolean(show),
-    entryTitle: '打开「随机开坑 / VN Roulette」（原生弹层）',
+    entryTitle: '打开「随机开坑 / VN Roulette」',
     settingsButtonText: '打开随机开坑'
   })
 }

@@ -250,7 +250,7 @@ function buildMountHostUiScript(options) {
       }
     };
 
-    // ─── 插件设置弹窗：精准定位配置项列表容器并克隆整条原生 Card ───
+    // ─── 插件设置弹窗：精准定位配置项列表容器并原地复刻整条原生设置行 ───
     const CONFIG_ROW_TITLES = [
       '库存页面显示「随机开坑」入口',
       '手动打开「随机开坑」窗口',
@@ -270,68 +270,65 @@ function buildMountHostUiScript(options) {
       for (const dialog of dialogs) {
         if (hitsConfigTitle(dialog.textContent || '') < 2) continue;
 
-        // 1. 先按 Vnite ConfigItem 结构找到一条原生配置行 Card：
-        //    Card(children.length === 1) > CardContent(左右两列) > left(标题+说明) > 标题叶子 div
-        let sampleRow = null;
-        const divs = Array.from(dialog.querySelectorAll('div'));
-        for (const node of divs) {
-          if (node.children.length > 0) continue;
-          if (node.closest('#' + SETTINGS_ENTRY_ID)) continue;
+        // 从任意标签（div / label / h3 / p / span）中找到精确匹配配置项标题的叶子节点
+        const allEls = Array.from(dialog.querySelectorAll('*'));
+        const anchorLeaves = allEls.filter((node) => {
+          if (node.children.length > 0) return false;
+          if (node.closest('#' + SETTINGS_ENTRY_ID)) return false;
           const txt = (node.textContent || '').trim();
-          if (!CONFIG_ROW_TITLES.includes(txt)) continue;
-          const left = node.parentElement;
-          const content = left && left.parentElement;
-          const card = content && content.parentElement;
-          if (card && card !== dialog && card.children.length === 1 && content.children.length >= 2) {
-            sampleRow = card;
-            break;
-          }
-        }
+          return CONFIG_ROW_TITLES.includes(txt);
+        });
+        if (!anchorLeaves.length) continue;
 
-        // 2. 如果拿到了 sampleRow，它的父节点就是装满各配置项 Card 的 rows 容器
-        if (sampleRow && sampleRow.parentElement) {
-          const rows = sampleRow.parentElement;
-          const matchedCards = Array.from(rows.children).filter(
-            (ch) => ch.id !== SETTINGS_ENTRY_ID && hitsConfigTitle(ch.textContent || '') > 0
-          );
-          if (matchedCards.length >= 2) {
-            return { dialog, rows, sampleRow };
+        // 沿第一条叶子节点向上爬，找到最靠近底层的 rows 容器（其直接子元素各自对应一条配置项）
+        for (const leaf of anchorLeaves) {
+          let rowCandidate = leaf.parentElement;
+          while (rowCandidate && rowCandidate !== dialog) {
+            const parent = rowCandidate.parentElement;
+            if (!parent || parent === dialog) break;
+            const siblings = Array.from(parent.children).filter((ch) => ch.id !== SETTINGS_ENTRY_ID);
+            const matchedRows = siblings.filter((ch) => hitsConfigTitle(ch.textContent || '') === 1);
+            if (matchedRows.length >= 2) {
+              // 优先克隆带 switch 或 hotkey 按钮的干净行
+              const sampleRow = matchedRows[matchedRows.length - 1] || rowCandidate;
+              return { dialog, rows: parent, sampleRow };
+            }
+            rowCandidate = parent;
           }
-        }
-
-        // 3. 兜底：在 dialog 内找「每个直接子元素各自命中一条配置项标题」的最深列表容器
-        let best = null;
-        let bestScore = 0;
-        for (const node of divs) {
-          if (node.id === SETTINGS_ENTRY_ID || node.closest('#' + SETTINGS_ENTRY_ID)) continue;
-          const kids = Array.from(node.children).filter((ch) => ch.id !== SETTINGS_ENTRY_ID);
-          if (kids.length < 2) continue;
-          let rowLike = 0;
-          for (const kid of kids) {
-            if (hitsConfigTitle(kid.textContent || '') > 0) rowLike += 1;
-          }
-          if (rowLike < 2) continue;
-          const score = rowLike * 100 - kids.length;
-          if (score > bestScore) {
-            bestScore = score;
-            best = node;
-          }
-        }
-        if (best) {
-          return { dialog, rows: best, sampleRow: null };
         }
       }
       return null;
     };
 
+    const isStaticFlowButton = (btn) => {
+      try {
+        const cs = getComputedStyle(btn);
+        if (cs.position === 'absolute' || cs.position === 'fixed') return false;
+        const rect = btn.getBoundingClientRect();
+        return rect.width >= 36 && rect.height >= 24 && rect.height <= 48;
+      } catch {
+        return false;
+      }
+    };
+
     const findDialogButtonSample = (dialog) => {
       const btns = Array.from(dialog.querySelectorAll('button')).filter((btn) => {
         if (btn.closest('#' + SETTINGS_ENTRY_ID)) return false;
-        return /取消|保存|应用|关闭|Cancel|Save|Apply|Close/i.test((btn.textContent || '').trim());
+        if (!isStaticFlowButton(btn)) return false;
+        const txt = (btn.textContent || '').trim();
+        // 只匹配底部操作栏的「取消 / Cancel」（排除右上角绝对定位的关闭 × 按钮）
+        return /^(取消|Cancel)$/i.test(txt);
       });
-      if (!btns.length) return null;
-      const secondary = btns.find((btn) => !hasVisibleBg(btn));
-      return secondary || btns[0];
+      if (btns.length) return btns[0];
+
+      // 次优：匹配对话框内任意非主色的普通流按钮（如「未设置」热键按钮）
+      const fallbackBtns = Array.from(dialog.querySelectorAll('button')).filter((btn) => {
+        if (btn.closest('#' + SETTINGS_ENTRY_ID)) return false;
+        if (!isStaticFlowButton(btn)) return false;
+        const txt = (btn.textContent || '').trim();
+        return txt.length > 0 && !/^(保存|应用|Save|Apply|关闭|Close)$/i.test(txt);
+      });
+      return fallbackBtns[0] || null;
     };
 
     const syncSettingsEntry = () => {
@@ -344,64 +341,77 @@ function buildMountHostUiScript(options) {
 
       ensureStyle();
 
-      let bar;
-      let left;
-      let right;
-      let titleTpl = null;
-      let descTpl = null;
+      const btnSample = findDialogButtonSample(dialog);
+      const createActionBtn = () => {
+        const btn = btnSample ? btnSample.cloneNode(false) : document.createElement('button');
+        if (!btnSample) {
+          btn.className = 'vn-roulette-settings-btn-fallback';
+        } else {
+          btn.removeAttribute('id');
+          btn.style.position = 'static';
+        }
+        btn.type = 'button';
+        btn.textContent = SETTINGS_BTN_TEXT;
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          invokeOpen();
+        });
+        return btn;
+      };
 
       if (sampleRow) {
-        bar = sampleRow.cloneNode(true);
-        const content = bar.firstElementChild;
-        if (content && content.children.length >= 2) {
-          left = content.children[0];
-          right = content.children[1];
+        const bar = sampleRow.cloneNode(true);
+        bar.id = SETTINGS_ENTRY_ID;
+
+        // 1. 原地替换标题叶子节点和紧邻的说明节点
+        const leaves = Array.from(bar.querySelectorAll('*')).filter((el) => el.children.length === 0);
+        let titleNode = leaves.find((el) => CONFIG_ROW_TITLES.includes((el.textContent || '').trim()));
+        if (titleNode) {
+          const origTitle = (titleNode.textContent || '').trim();
+          titleNode.textContent = '立即打开「随机开坑」';
+          // 在标题的父级内寻找说明文字节点（非空且不是标题本身）
+          const textContainer = titleNode.parentElement;
+          if (textContainer) {
+            const descNode = Array.from(textContainer.children).find((ch) => ch !== titleNode && (ch.textContent || '').trim().length > 0);
+            if (descNode) {
+              descNode.textContent = '点击按钮直接唤起随机开坑界面';
+            }
+          }
+          // 清理可能残留的 label for 属性，避免误触其他行控件
+          if (titleNode.tagName === 'LABEL') titleNode.removeAttribute('for');
+          void origTitle;
         }
+
+        // 2. 原地替换交互控件（switch / button / input）为原生次级按钮
+        const control = bar.querySelector('button, [role="switch"], input, select');
+        const actionBtn = createActionBtn();
+        if (control && control.parentElement) {
+          control.parentElement.replaceChild(actionBtn, control);
+        } else {
+          bar.appendChild(actionBtn);
+        }
+
+        rows.appendChild(bar);
+        return;
       }
 
-      if (bar && left && right) {
-        titleTpl = left.children[0] ? left.children[0].cloneNode(true) : null;
-        descTpl = left.children[1] ? left.children[1].cloneNode(true) : null;
-        while (left.firstChild) left.removeChild(left.firstChild);
-        while (right.firstChild) right.removeChild(right.firstChild);
-      } else {
-        bar = document.createElement('div');
-        bar.className = 'vn-roulette-settings-fallback';
-        left = document.createElement('div');
-        right = document.createElement('div');
-        bar.appendChild(left);
-        bar.appendChild(right);
-      }
-
+      // 兜底分支（仅当完全找不到 sampleRow 时使用）
+      const bar = document.createElement('div');
       bar.id = SETTINGS_ENTRY_ID;
-
-      const titleEl = titleTpl || document.createElement('div');
+      bar.className = 'vn-roulette-settings-fallback';
+      const left = document.createElement('div');
+      const titleEl = document.createElement('div');
       titleEl.textContent = '立即打开「随机开坑」';
-      const descEl = descTpl || document.createElement('div');
-      descEl.textContent = '点击按钮直接唤起随机开坑界面（无需反复拨动开关）';
+      const descEl = document.createElement('div');
+      descEl.textContent = '点击按钮直接唤起随机开坑界面';
       left.appendChild(titleEl);
       left.appendChild(descEl);
-
       const actions = document.createElement('div');
       actions.className = 'vn-roulette-settings-actions';
-
-      const btnSample = findDialogButtonSample(dialog);
-      const btn = btnSample ? btnSample.cloneNode(false) : document.createElement('button');
-      if (!btnSample) {
-        btn.className = 'vn-roulette-settings-btn-fallback';
-      } else {
-        btn.removeAttribute('id');
-      }
-      btn.type = 'button';
-      btn.textContent = SETTINGS_BTN_TEXT;
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        invokeOpen();
-      });
-      actions.appendChild(btn);
-      right.appendChild(actions);
-
+      actions.appendChild(createActionBtn());
+      bar.appendChild(left);
+      bar.appendChild(actions);
       rows.appendChild(bar);
     };
 
