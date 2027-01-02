@@ -325,11 +325,24 @@ function buildOpenOverlayScript(options) {
       return Promise.reject(new Error('Vnite ipcRenderer unavailable'));
     };
 
+    const openGameDetail = (gameId) => {
+      const cleanId = String(gameId || '').trim();
+      if (!cleanId) return Promise.resolve(false);
+      let groupId = 'all';
+      try {
+        const m = String(window.location.hash || '').match(new RegExp('/library/games/[^/?#]+/([^/?#]+)'));
+        if (m && m[1]) groupId = decodeURIComponent(m[1]);
+      } catch {}
+      window.location.hash = '#/library/games/' + encodeURIComponent(cleanId) + '/' + encodeURIComponent(groupId);
+      closeOverlay();
+      return Promise.resolve(true);
+    };
+
     const vnRouletteApi = {
       getLibrary: () => invokeIpc(IPC.getLibrary),
       getCover: (gameId) => invokeIpc(IPC.getCover, gameId),
       launchGame: (gameId) => invokeIpc(IPC.launchGame, gameId),
-      openExternal: (url) => invokeIpc(IPC.openExternal, url),
+      openGameDetail,
       closeWindow: () => { closeOverlay(); return Promise.resolve(true); },
       getHostTheme: () => Promise.resolve(notifyTheme()),
       onHostTheme: (cb) => {

@@ -1041,18 +1041,10 @@
       };
       actions.appendChild(launchBtn);
 
-      if (g.bgmId) {
-        const b = document.createElement('button');
-        b.textContent = 'BGM';
-        b.onclick = () => window.vnRoulette.openExternal(`https://bgm.tv/subject/${g.bgmId}`);
-        actions.appendChild(b);
-      }
-      if (g.vndbId) {
-        const v = document.createElement('button');
-        v.textContent = 'VNDB';
-        v.onclick = () => window.vnRoulette.openExternal(`https://vndb.org/${encodeURIComponent(g.vndbId)}`);
-        actions.appendChild(v);
-      }
+      const detailBtn = document.createElement('button');
+      detailBtn.textContent = '查看详情';
+      detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
+      actions.appendChild(detailBtn);
 
       return card;
     }
@@ -1160,18 +1152,10 @@
         actions.appendChild(respinBtn);
       }
 
-      if (g.bgmId) {
-        const b = document.createElement('button');
-        b.textContent = 'BGM';
-        b.onclick = () => window.vnRoulette.openExternal(`https://bgm.tv/subject/${g.bgmId}`);
-        actions.appendChild(b);
-      }
-      if (g.vndbId) {
-        const v = document.createElement('button');
-        v.textContent = 'VNDB';
-        v.onclick = () => window.vnRoulette.openExternal(`https://vndb.org/${encodeURIComponent(g.vndbId)}`);
-        actions.appendChild(v);
-      }
+      const detailBtn = document.createElement('button');
+      detailBtn.textContent = '查看详情';
+      detailBtn.onclick = () => window.vnRoulette.openGameDetail(g.id);
+      actions.appendChild(detailBtn);
 
       return wrap;
     }
@@ -1540,10 +1524,14 @@
               <div class="sub">${escapeHtml((r.game.tags || []).slice(0, 7).join(' / '))}</div>
             </div>
             <span style="color:var(--rose);font-weight:700;font-size:13px">${r.matchPct}%</span>
-            <button style="padding:5px 11px;font-size:12px">启动</button>
+            <button data-act="detail" style="padding:5px 10px;font-size:12px">详情</button>
+            <button data-act="launch" style="padding:5px 11px;font-size:12px">启动</button>
           `;
           loadCoverInto(row.querySelector('.runner-cover'), r.game.id);
-          row.querySelector('button').onclick = async () => {
+          row.querySelector('[data-act="detail"]').onclick = () => {
+            window.vnRoulette.openGameDetail(r.game.id);
+          };
+          row.querySelector('[data-act="launch"]').onclick = async () => {
             await window.vnRoulette.launchGame(r.game.id);
             showToast(`已请求 Vnite 启动：${r.game.name}`);
           };

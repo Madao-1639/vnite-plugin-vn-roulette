@@ -22,7 +22,6 @@ const {
 const IPC_GET_LIBRARY = 'vn-roulette:get-library'
 const IPC_GET_COVER = 'vn-roulette:get-cover'
 const IPC_LAUNCH_GAME = 'vn-roulette:launch-game'
-const IPC_OPEN_EXTERNAL = 'vn-roulette:open-external'
 const IPC_OPEN_WINDOW = 'vn-roulette:open-window'
 const IPC_CLOSE_WINDOW = 'vn-roulette:close-window'
 
@@ -71,8 +70,7 @@ async function openRouletteOverlay() {
     ipcChannels: {
       getLibrary: IPC_GET_LIBRARY,
       getCover: IPC_GET_COVER,
-      launchGame: IPC_LAUNCH_GAME,
-      openExternal: IPC_OPEN_EXTERNAL
+      launchGame: IPC_LAUNCH_GAME
     }
   })
 
@@ -220,7 +218,6 @@ function registerIpc() {
   ipcMain.removeHandler(IPC_GET_LIBRARY)
   ipcMain.removeHandler(IPC_GET_COVER)
   ipcMain.removeHandler(IPC_LAUNCH_GAME)
-  ipcMain.removeHandler(IPC_OPEN_EXTERNAL)
   ipcMain.removeHandler(IPC_OPEN_WINDOW)
   ipcMain.removeHandler(IPC_CLOSE_WINDOW)
 
@@ -256,15 +253,6 @@ function registerIpc() {
     return true
   })
 
-  ipcMain.handle(IPC_OPEN_EXTERNAL, async (_evt, rawUrl) => {
-    const url = String(rawUrl || '')
-    if (/^https:\/\/(bgm\.tv|vndb\.org)\//i.test(url)) {
-      await shell.openExternal(url)
-      return true
-    }
-    return false
-  })
-
   ipcMain.handle(IPC_OPEN_WINDOW, async () => {
     return openRouletteOverlay()
   })
@@ -280,7 +268,6 @@ function unregisterIpc() {
     ipcMain.removeHandler(IPC_GET_LIBRARY)
     ipcMain.removeHandler(IPC_GET_COVER)
     ipcMain.removeHandler(IPC_LAUNCH_GAME)
-    ipcMain.removeHandler(IPC_OPEN_EXTERNAL)
     ipcMain.removeHandler(IPC_OPEN_WINDOW)
     ipcMain.removeHandler(IPC_CLOSE_WINDOW)
   } catch {
