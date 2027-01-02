@@ -56,17 +56,23 @@ function parseUiTemplate(htmlPath) {
       from { opacity: 0; }
       to { opacity: 1; }
     }
-    .vn-roulette-shell {
+    .vn-roulette-window {
+      position: relative;
       width: min(1240px, 94vw);
       height: min(860px, 90vh);
       border-radius: 16px;
       border: 1px solid var(--border);
+      overflow: hidden;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      animation: vnOverlayPopIn 180ms cubic-bezier(.16, .9, .3, 1);
+    }
+    .vn-roulette-shell {
+      width: 100%;
+      height: 100%;
       overflow-y: auto;
       overflow-x: hidden;
       overscroll-behavior: contain;
       position: relative;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
-      animation: vnOverlayPopIn 180ms cubic-bezier(.16, .9, .3, 1);
       background-attachment: local;
     }
     .vn-roulette-shell[data-theme="vnite"] {
@@ -90,10 +96,59 @@ function parseUiTemplate(htmlPath) {
       border-radius: 10px;
       font-weight: 600;
     }
+    .vn-fab {
+      position: absolute;
+      right: 16px;
+      z-index: 40;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+      background: color-mix(in srgb, var(--panel) 50%, transparent);
+      color: var(--muted);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px) scale(0.94);
+      transition: opacity 180ms ease, transform 180ms ease, background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .vn-fab.visible {
+      opacity: 0.78;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+    .vn-fab.visible:hover {
+      opacity: 1;
+      color: var(--text);
+      border-color: var(--rose);
+      background: color-mix(in srgb, var(--panel-2) 82%, transparent);
+    }
+    .vn-fab.visible:active {
+      transform: scale(0.94);
+    }
+    .vn-fab-close {
+      top: 14px;
+      background: color-mix(in srgb, var(--panel) 32%, transparent);
+    }
+    .vn-fab-top {
+      bottom: 18px;
+    }
+    .vn-fab svg {
+      width: 16px;
+      height: 16px;
+      display: block;
+    }
     .vn-roulette-shell .toast {
       position: fixed;
-      right: max(24px, 4vw);
-      bottom: max(24px, 5vh);
+      right: 64px;
+      bottom: 20px;
       z-index: 50;
     }
   `
@@ -154,17 +209,56 @@ function buildOpenOverlayScript(options) {
     const backdrop = document.createElement('div');
     backdrop.className = 'vn-roulette-backdrop';
 
+    const winFrame = document.createElement('div');
+    winFrame.className = 'vn-roulette-window';
+
     const shell = document.createElement('div');
     shell.className = 'vn-roulette-shell';
     shell.innerHTML = ${JSON.stringify(tpl.bodyHtml)};
 
-    backdrop.appendChild(shell);
+    const floatCloseBtn = document.createElement('button');
+    floatCloseBtn.type = 'button';
+    floatCloseBtn.className = 'vn-fab vn-fab-close';
+    floatCloseBtn.title = '关闭 (Esc)';
+    floatCloseBtn.setAttribute('aria-label', '关闭');
+    floatCloseBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+
+    const backToTopBtn = document.createElement('button');
+    backToTopBtn.type = 'button';
+    backToTopBtn.className = 'vn-fab vn-fab-top';
+    backToTopBtn.title = '回到顶部';
+    backToTopBtn.setAttribute('aria-label', '回到顶部');
+    backToTopBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+
+    winFrame.appendChild(shell);
+    winFrame.appendChild(floatCloseBtn);
+    winFrame.appendChild(backToTopBtn);
+    backdrop.appendChild(winFrame);
     shadow.appendChild(backdrop);
     (document.body || document.documentElement).appendChild(host);
 
     let isOpen = false;
     const themeListeners = new Set();
     const keydownHandlers = [];
+
+    const updateFloatingButtons = () => {
+      // 仅当页面滚动离开顶部（顶部自带的「✕ 关闭」已滚出视野）时才显示悬浮按钮，避免冲突
+      const show = shell.scrollTop > 72;
+      floatCloseBtn.classList.toggle('visible', show);
+      backToTopBtn.classList.toggle('visible', show);
+    };
+
+    shell.addEventListener('scroll', updateFloatingButtons, { passive: true });
+
+    const syncWindowVars = () => {
+      // 让外层 winFrame 同步 shell 的主题变量，保证悬浮按钮配色实时跟随「跟随 Vnite / 经典紫粉」
+      const vars = ['--panel', '--panel-2', '--border', '--muted', '--text', '--rose'];
+      const cs = getComputedStyle(shell);
+      for (const v of vars) {
+        const val = cs.getPropertyValue(v).trim();
+        if (val) winFrame.style.setProperty(v, val);
+      }
+    };
 
     const notifyTheme = () => {
       const theme = collectTheme();
@@ -173,6 +267,7 @@ function buildOpenOverlayScript(options) {
       for (const fn of themeListeners) {
         try { fn(theme); } catch {}
       }
+      window.setTimeout(syncWindowVars, 0);
       return theme;
     };
 
@@ -185,6 +280,7 @@ function buildOpenOverlayScript(options) {
       isOpen = true;
       host.setAttribute('data-open', 'true');
       notifyTheme();
+      updateFloatingButtons();
     };
 
     backdrop.addEventListener('mousedown', (e) => {
@@ -193,11 +289,32 @@ function buildOpenOverlayScript(options) {
       }
     });
 
+    floatCloseBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      closeOverlay();
+    });
+
+    backToTopBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      try {
+        shell.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch {
+        shell.scrollTop = 0;
+      }
+    });
+
     const closeBtn = shadow.getElementById('btnOverlayClose');
     if (closeBtn) {
       closeBtn.addEventListener('click', (e) => {
         e.preventDefault();
         closeOverlay();
+      });
+    }
+
+    const themeToggleBtn = shadow.getElementById('btnThemeToggle');
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', () => {
+        window.setTimeout(syncWindowVars, 0);
       });
     }
 
