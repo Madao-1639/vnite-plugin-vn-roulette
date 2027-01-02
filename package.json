@@ -2,7 +2,7 @@
   "id": "vnite-plugin-vn-roulette",
   "name": "随机开坑 / VN Roulette",
   "version": "1.1.0",
-  "description": "原生独立窗口的随机开坑工具：支持按游玩状态、合集、标签、关键词、NSFW 与时长限定范围，提供单抽揭晓、三连老虎机（含单槽重转与加权随机）以及「直觉筛坑」LIKE/NOPE 标签滑卡选游。",
+  "description": "融入 Vnite 界面的玻璃拟态原生弹层随机开坑工具：支持按游玩状态、合集、标签、关键词、NSFW 与时长限定共用候选池，提供单抽揭晓、三连老虎机（含单槽重转与加权随机）以及「直觉筛坑」LIKE/NOPE 标签滑卡选游。",
   "author": "Madao-1639",
   "license": "MIT",
   "homepage": "https://github.com/Madao-1639/vnite-plugin-vn-roulette",
@@ -27,16 +27,6 @@
       "description": "默认开启；在库存页面顶部工具栏末尾追加「随机开坑」快捷按钮。如遇排版异常可关闭此开关回退。",
       "type": "boolean",
       "default": true,
-      "controlOptions": {
-        "controlType": "switch"
-      }
-    },
-    {
-      "id": "openNow",
-      "title": "手动打开「随机开坑」窗口",
-      "description": "打开此开关将弹出「随机开坑」独立窗口，开关会在弹出前自动复原。",
-      "type": "boolean",
-      "default": false,
       "controlOptions": {
         "controlType": "switch"
       }
