@@ -9,6 +9,11 @@ function requireFresh(relPath) {
 }
 
 const { buildLibraryData } = requireFresh('./library')
+const {
+  buildMountHostUiScript,
+  buildUnmountHostUiScript,
+  buildCollectHostThemeScript
+} = requireFresh('./native-host')
 
 const IPC_GET_LIBRARY = 'vn-roulette:get-library'
 const IPC_GET_COVER = 'vn-roulette:get-cover'
@@ -16,9 +21,8 @@ const IPC_LAUNCH_GAME = 'vn-roulette:launch-game'
 const IPC_OPEN_EXTERNAL = 'vn-roulette:open-external'
 const IPC_OPEN_WINDOW = 'vn-roulette:open-window'
 const IPC_CLOSE_WINDOW = 'vn-roulette:close-window'
-
-const TITLEBAR_ENTRY_ID = 'vn-roulette-titlebar-entry'
-const TITLEBAR_STYLE_ID = 'vn-roulette-titlebar-style'
+const IPC_GET_HOST_THEME = 'vn-roulette:get-host-theme'
+const IPC_HOST_THEME_PUSH = 'vn-roulette:host-theme'
 
 let pluginApi = null
 let rouletteWin = null
@@ -27,6 +31,7 @@ let registeredHotkey = ''
 let pollTimer = null
 let titlebarEntryEnabled = true
 let windowCreatedHandler = null
+let lastHostTheme = null
 const attachedWebContents = new Map()
 const coverCache = new Map()
 
@@ -47,18 +52,60 @@ const ROULETTE_WEB_PREFERENCES = {
   sandbox: false
 }
 
-function openRouletteWindow() {
+function getMainWindows() {
+  const { BrowserWindow } = getElectron()
+  return BrowserWindow.getAllWindows().filter((win) => {
+    if (!win || win.isDestroyed()) return false
+    if (win === rouletteWin) return false
+    return true
+  })
+}
+
+async function collectHostTheme() {
+  const wins = getMainWindows()
+  for (const win of wins) {
+    const wc = win.webContents
+    if (!wc || wc.isDestroyed() || wc.isLoading()) continue
+    try {
+      const theme = await wc.executeJavaScript(buildCollectHostThemeScript(), true)
+      if (theme && typeof theme === 'object' && theme.colors) {
+        lastHostTheme = theme
+        return theme
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }
+  return lastHostTheme
+}
+
+function pushThemeToRoulette(theme) {
+  if (!theme) return
+  const wc = rouletteView ? rouletteView.webContents : rouletteWin ? rouletteWin.webContents : null
+  if (!wc || wc.isDestroyed()) return
+  try {
+    wc.send(IPC_HOST_THEME_PUSH, theme)
+  } catch {
+    // ignore
+  }
+}
+
+async function openRouletteWindow() {
   const electron = getElectron()
   const { BrowserWindow, BaseWindow, WebContentsView } = electron
+
+  const hostTheme = await collectHostTheme()
 
   if (rouletteWin && !rouletteWin.isDestroyed()) {
     if (rouletteWin.isMinimized()) rouletteWin.restore()
     rouletteWin.show()
     rouletteWin.focus()
+    pushThemeToRoulette(hostTheme)
     return
   }
 
   const htmlPath = path.join(__dirname, 'ui.html')
+  const bgHex = (hostTheme && hostTheme.bgHex) || '#171525'
 
   // 用 BaseWindow + WebContentsView 而不是 BrowserWindow：
   // Vnite 的 ipcManager.send 只发给 BrowserWindow.getAllWindows()[0]，新开的窗口排在索引 0，
@@ -68,7 +115,7 @@ function openRouletteWindow() {
       ...ROULETTE_WIN_BOUNDS,
       show: false,
       title: ROULETTE_WIN_TITLE,
-      backgroundColor: '#171525',
+      backgroundColor: bgHex,
       autoHideMenuBar: true
     })
     if (typeof win.setTitle === 'function') {
@@ -114,6 +161,7 @@ function openRouletteWindow() {
     win.on('maximize', fit)
     win.on('unmaximize', fit)
     view.webContents.once('did-finish-load', () => {
+      pushThemeToRoulette(hostTheme)
       if (!win.isDestroyed()) {
         win.maximize()
         win.show()
@@ -148,7 +196,7 @@ function openRouletteWindow() {
     ...ROULETTE_WIN_BOUNDS,
     show: false,
     title: ROULETTE_WIN_TITLE,
-    backgroundColor: '#171525',
+    backgroundColor: bgHex,
     autoHideMenuBar: true,
     webPreferences: ROULETTE_WEB_PREFERENCES
   })
@@ -156,6 +204,7 @@ function openRouletteWindow() {
   rouletteView = null
 
   win.once('ready-to-show', () => {
+    pushThemeToRoulette(hostTheme)
     if (!win.isDestroyed()) {
       win.maximize()
       win.show()
@@ -188,7 +237,7 @@ function updateHotkey(nextHotkey) {
   if (clean) {
     try {
       const ok = globalShortcut.register(clean, () => {
-        openRouletteWindow()
+        void openRouletteWindow()
       })
       if (ok) {
         registeredHotkey = clean
@@ -202,173 +251,22 @@ function updateHotkey(nextHotkey) {
   }
 }
 
-function buildMountTitlebarEntryScript() {
-  return `(() => {
-    const ENTRY_ID = ${JSON.stringify(TITLEBAR_ENTRY_ID)};
-    const STYLE_ID = ${JSON.stringify(TITLEBAR_STYLE_ID)};
-    const IPC_CHANNEL = ${JSON.stringify(IPC_OPEN_WINDOW)};
-
-    if (window.vnRouletteTitlebarTimer) {
-      clearInterval(window.vnRouletteTitlebarTimer);
-      window.vnRouletteTitlebarTimer = null;
-    }
-    if (window.vnRouletteTitlebarObserver) {
-      try {
-        window.vnRouletteTitlebarObserver.disconnect();
-      } catch {}
-      window.vnRouletteTitlebarObserver = null;
-    }
-
-    const ensureStyle = () => {
-      if (document.getElementById(STYLE_ID)) return;
-      const style = document.createElement('style');
-      style.id = STYLE_ID;
-      style.textContent = \`
-        #\${ENTRY_ID} {
-          display: inline-flex;
-          align-items: center;
-          height: 100%;
-          flex-shrink: 0;
-          -webkit-app-region: no-drag;
-        }
-        #\${ENTRY_ID} .vn-roulette-titlebar-btn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          gap: 6px;
-          height: 32px;
-          padding: 0 11px;
-          border-radius: 6px;
-          border: 1px solid rgba(255, 255, 255, 0.16);
-          background: var(--primary, #5b78c7);
-          color: var(--primary-foreground, #ffffff);
-          font-size: 12px;
-          font-weight: 600;
-          line-height: 1;
-          white-space: nowrap;
-          cursor: pointer;
-          user-select: none;
-          -webkit-app-region: no-drag;
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.18);
-          transition: transform 120ms ease, filter 120ms ease, box-shadow 120ms ease;
-        }
-        #\${ENTRY_ID} .vn-roulette-titlebar-btn:hover {
-          filter: brightness(1.08);
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
-        }
-        #\${ENTRY_ID} .vn-roulette-titlebar-btn:active {
-          transform: scale(0.97);
-        }
-        #\${ENTRY_ID} .vn-roulette-titlebar-btn svg {
-          width: 15px;
-          height: 15px;
-          flex-shrink: 0;
-        }
-      \`;
-      (document.head || document.documentElement).appendChild(style);
-    };
-
-    const createEntry = () => {
-      const wrapper = document.createElement('div');
-      wrapper.id = ENTRY_ID;
-      wrapper.className = 'non-draggable';
-
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'vn-roulette-titlebar-btn non-draggable';
-      btn.title = '打开「随机开坑 / VN Roulette」';
-      btn.setAttribute('aria-label', '打开随机开坑窗口');
-      btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3.5"></rect><circle cx="8.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="8.5" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="8.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="15.5" cy="15.5" r="1.2" fill="currentColor" stroke="none"></circle></svg><span>随机开坑</span>';
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (window.electron && window.electron.ipcRenderer && typeof window.electron.ipcRenderer.invoke === 'function') {
-          window.electron.ipcRenderer.invoke(IPC_CHANNEL).catch(() => {});
-        }
-      });
-
-      wrapper.appendChild(btn);
-      return wrapper;
-    };
-
-    const syncSlot = (slot) => {
-      const hasLibraryControls = Array.from(slot.children).some((el) => el.id !== ENTRY_ID);
-      const existing = document.getElementById(ENTRY_ID);
-      if (hasLibraryControls) {
-        ensureStyle();
-        if (!existing) {
-          slot.appendChild(createEntry());
-        } else if (existing.parentElement !== slot) {
-          slot.appendChild(existing);
-        }
-      } else if (existing) {
-        existing.remove();
-      }
-    };
-
-    const attachOnce = () => {
-      const titlebar = document.querySelector('[data-titlebar="true"]');
-      if (!titlebar) return false;
-      const mainArea = titlebar.firstElementChild;
-      if (!mainArea || mainArea.children.length < 2) return false;
-
-      const librarySlot = mainArea.children[1];
-      syncSlot(librarySlot);
-
-      const observer = new MutationObserver(() => {
-        syncSlot(librarySlot);
-      });
-      observer.observe(librarySlot, { childList: true, subtree: false });
-      window.vnRouletteTitlebarObserver = observer;
-      return true;
-    };
-
-    if (attachOnce()) return 'attached';
-
-    let attempts = 0;
-    window.vnRouletteTitlebarTimer = setInterval(() => {
-      attempts += 1;
-      if (attachOnce() || attempts >= 30) {
-        clearInterval(window.vnRouletteTitlebarTimer);
-        window.vnRouletteTitlebarTimer = null;
-      }
-    }, 200);
-    return 'waiting';
-  })();`
-}
-
-function buildUnmountTitlebarEntryScript() {
-  return `(() => {
-    if (window.vnRouletteTitlebarTimer) {
-      clearInterval(window.vnRouletteTitlebarTimer);
-      window.vnRouletteTitlebarTimer = null;
-    }
-    if (window.vnRouletteTitlebarObserver) {
-      try {
-        window.vnRouletteTitlebarObserver.disconnect();
-      } catch {}
-      window.vnRouletteTitlebarObserver = null;
-    }
-    const entry = document.getElementById(${JSON.stringify(TITLEBAR_ENTRY_ID)});
-    if (entry) entry.remove();
-    const style = document.getElementById(${JSON.stringify(TITLEBAR_STYLE_ID)});
-    if (style) style.remove();
-    return 'unmounted';
-  })();`
-}
-
-function getMainWindows() {
-  const { BrowserWindow } = getElectron()
-  return BrowserWindow.getAllWindows().filter((win) => {
-    if (!win || win.isDestroyed()) return false
-    if (win === rouletteWin) return false
-    return true
+function buildMountTitlebarEntryScript(show = true) {
+  return buildMountHostUiScript({
+    ipcOpenChannel: IPC_OPEN_WINDOW,
+    showTitlebarEntry: Boolean(show),
+    entryTitle: '打开「随机开坑 / VN Roulette」',
+    settingsButtonText: '打开随机开坑'
   })
 }
 
-function applyTitlebarEntryToWebContents(wc, enabled) {
+function buildUnmountTitlebarEntryScript() {
+  return buildUnmountHostUiScript()
+}
+
+function applyHostUiToWebContents(wc, mounted, showTitlebar) {
   if (!wc || wc.isDestroyed()) return
-  const script = enabled ? buildMountTitlebarEntryScript() : buildUnmountTitlebarEntryScript()
+  const script = mounted ? buildMountTitlebarEntryScript(showTitlebar) : buildUnmountTitlebarEntryScript()
   wc.executeJavaScript(script).catch(() => {
     // ignore transient navigation or teardown errors
   })
@@ -381,9 +279,7 @@ function attachMainWindow(win) {
 
   if (!attachedWebContents.has(wc)) {
     const onDidFinishLoad = () => {
-      if (titlebarEntryEnabled) {
-        applyTitlebarEntryToWebContents(wc, true)
-      }
+      applyHostUiToWebContents(wc, true, titlebarEntryEnabled)
     }
     const onDestroyed = () => {
       attachedWebContents.delete(wc)
@@ -394,7 +290,7 @@ function attachMainWindow(win) {
   }
 
   if (!wc.isLoading()) {
-    applyTitlebarEntryToWebContents(wc, titlebarEntryEnabled)
+    applyHostUiToWebContents(wc, true, titlebarEntryEnabled)
   }
 }
 
@@ -434,7 +330,7 @@ function teardownTitlebarEntryLifecycle() {
       if (wc && !wc.isDestroyed()) {
         wc.off('did-finish-load', handlers.onDidFinishLoad)
         wc.off('destroyed', handlers.onDestroyed)
-        applyTitlebarEntryToWebContents(wc, false)
+        applyHostUiToWebContents(wc, false, false)
       }
     } catch {
       // ignore
@@ -451,6 +347,7 @@ function registerIpc() {
   ipcMain.removeHandler(IPC_OPEN_EXTERNAL)
   ipcMain.removeHandler(IPC_OPEN_WINDOW)
   ipcMain.removeHandler(IPC_CLOSE_WINDOW)
+  ipcMain.removeHandler(IPC_GET_HOST_THEME)
 
   ipcMain.handle(IPC_GET_LIBRARY, async () => {
     if (!pluginApi) return buildLibraryData({}, {})
@@ -493,8 +390,8 @@ function registerIpc() {
     return false
   })
 
-  ipcMain.handle(IPC_OPEN_WINDOW, () => {
-    openRouletteWindow()
+  ipcMain.handle(IPC_OPEN_WINDOW, async () => {
+    await openRouletteWindow()
     return true
   })
 
@@ -502,6 +399,10 @@ function registerIpc() {
     if (rouletteWin && !rouletteWin.isDestroyed()) {
       rouletteWin.close()
     }
+  })
+
+  ipcMain.handle(IPC_GET_HOST_THEME, async () => {
+    return collectHostTheme()
   })
 }
 
@@ -514,6 +415,7 @@ function unregisterIpc() {
     ipcMain.removeHandler(IPC_OPEN_EXTERNAL)
     ipcMain.removeHandler(IPC_OPEN_WINDOW)
     ipcMain.removeHandler(IPC_CLOSE_WINDOW)
+    ipcMain.removeHandler(IPC_GET_HOST_THEME)
   } catch {
     // ignore
   }
@@ -533,11 +435,8 @@ async function pollConfig() {
     const openNow = Boolean(await pluginApi.PluginDB.getValue('openNow', false))
     if (openNow) {
       await pluginApi.PluginDB.setValue('openNow', false)
-      // Delay creating the new BrowserWindow by 250ms so Vnite's db:doc-changed IPC
-      // is delivered to the main window first (preventing BrowserWindow.getAllWindows()[0] hijack)
-      // and the switch visibly bounces back to OFF immediately.
       setTimeout(() => {
-        openRouletteWindow()
+        void openRouletteWindow()
       }, 250)
     }
   } catch {
@@ -551,7 +450,7 @@ module.exports = {
 
   async activate(api) {
     pluginApi = api
-    console.log('[VN-Roulette] Activating plugin...')
+    console.log('[VN-Roulette] Activating plugin (Route A)...')
     registerIpc()
 
     const hotkey = await api.PluginDB.getValue('hotkey', '')
@@ -562,7 +461,7 @@ module.exports = {
     setupTitlebarEntryLifecycle()
 
     pollTimer = setInterval(pollConfig, 1500)
-    console.log('[VN-Roulette] Activated.')
+    console.log('[VN-Roulette] Activated (Route A).')
   },
 
   async deactivate() {
@@ -593,6 +492,7 @@ module.exports = {
     }
     rouletteWin = null
     rouletteView = null
+    lastHostTheme = null
     coverCache.clear()
     unregisterIpc()
     pluginApi = null
