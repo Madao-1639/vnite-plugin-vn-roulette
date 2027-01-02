@@ -17,12 +17,13 @@ function parseUiTemplate(htmlPath) {
   }
 
   // 将文档级选择器适配到 Shadow DOM 内部容器 .vn-roulette-shell
+  // 注意：只匹配独立行首的 html / body 选择器，不能误伤 .slot-body / .game-body！
   let css = styleMatch[1]
     .replace(/:root\[data-theme="vnite"\]\[data-mode="dark"\]/g, '.vn-roulette-shell[data-theme="vnite"][data-mode="dark"]')
     .replace(/:root\[data-theme="vnite"\]\[data-mode="light"\]/g, '.vn-roulette-shell[data-theme="vnite"][data-mode="light"]')
     .replace(/:root\s*\{/g, '.vn-roulette-shell {')
-    .replace(/\bhtml\s*\{/g, '.vn-roulette-shell {')
-    .replace(/\bbody\s*\{/g, '.vn-roulette-shell {')
+    .replace(/(^|[\r\n}][ \t]*)html\s*\{/g, '$1.vn-roulette-shell {')
+    .replace(/(^|[\r\n}][ \t]*)body\s*\{/g, '$1.vn-roulette-shell {')
 
   // 追加路线 B 玻璃拟态大弹层专属外壳样式
   css += `

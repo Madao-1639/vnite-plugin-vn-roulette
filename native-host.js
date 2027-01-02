@@ -142,24 +142,49 @@ function buildMountHostUiScript(options) {
       (document.head || document.documentElement).appendChild(style);
     };
 
-    const findTitlebarButtonSample = (slot) => {
-      const candidates = Array.from(slot.querySelectorAll('button')).filter((btn) => {
-        if (btn.closest('#' + TITLEBAR_ENTRY_ID)) return false;
-        const rect = btn.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0;
-      });
-      if (!candidates.length) return null;
-      // 优先挑选带文字的原生按钮（样式、padding、字号最接近），其次任意可见原生按钮
-      const withText = candidates.find((b) => (b.textContent || '').trim().length > 0);
-      return withText || candidates[0];
+    const hasVisibleBg = (el) => {
+      try {
+        const bg = getComputedStyle(el).backgroundColor || '';
+        return Boolean(bg) && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)';
+      } catch {
+        return false;
+      }
     };
 
-    const createTitlebarEntry = (slot) => {
+    const findTitlebarButtonSample = (titlebar, slot) => {
+      const collect = (root) => Array.from(root.querySelectorAll('button')).filter((btn) => {
+        if (btn.closest('#' + TITLEBAR_ENTRY_ID)) return false;
+        // 排除右上角窗口控制按钮（最小化/最大化/关闭，通常高度撑满或位于最右侧控制区）
+        const cls = String(btn.className || '');
+        if (/window-control|titlebar-control/i.test(cls)) return false;
+        const rect = btn.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0 || rect.height > 40) return false;
+        return true;
+      });
+
+      const titlebarBtns = titlebar ? collect(titlebar) : [];
+      const slotBtns = slot ? collect(slot) : [];
+
+      // 1. 最优先：顶部工具栏里带文字且有可见底板的原生按钮（如「监控器：普通」）
+      const textWithBg = titlebarBtns.find((b) => (b.textContent || '').trim().length > 0 && hasVisibleBg(b));
+      if (textWithBg) return textWithBg;
+
+      // 2. 次优先：顶部工具栏里任意带可见底板的按钮（如主页/图标按钮），避免仿成无底色的侧栏幽灵按钮
+      const slotWithBg = slotBtns.find((b) => hasVisibleBg(b));
+      if (slotWithBg) return slotWithBg;
+      const anyWithBg = titlebarBtns.find((b) => hasVisibleBg(b));
+      if (anyWithBg) return anyWithBg;
+
+      // 3. 兜底：同槽位可见按钮
+      return slotBtns[0] || titlebarBtns[0] || null;
+    };
+
+    const createTitlebarEntry = (titlebar, slot) => {
       const wrapper = document.createElement('div');
       wrapper.id = TITLEBAR_ENTRY_ID;
       wrapper.className = 'non-draggable';
 
-      const sample = findTitlebarButtonSample(slot);
+      const sample = findTitlebarButtonSample(titlebar, slot);
       let btn;
       if (sample) {
         btn = sample.cloneNode(false);
@@ -168,15 +193,18 @@ function buildMountHostUiScript(options) {
         btn.removeAttribute('aria-controls');
         btn.removeAttribute('data-state');
         btn.classList.add('vn-roulette-titlebar-btn', 'non-draggable');
+        // 若选中的样本高度来自外层或仍为透明底，确保拥有顶部工具栏的统一高度与轻底板
+        if (!hasVisibleBg(sample)) {
+          btn.style.background = isDark() ? 'rgba(255, 255, 255, 0.10)' : 'rgba(15, 23, 42, 0.08)';
+        }
       } else {
         btn = document.createElement('button');
         btn.className = 'vn-roulette-titlebar-btn vn-roulette-fallback non-draggable';
-        // 兜底：根据当前亮/暗主题微调半透明表面
         if (isDark()) {
-          btn.style.background = 'rgba(255, 255, 255, 0.08)';
+          btn.style.background = 'rgba(255, 255, 255, 0.10)';
           btn.style.borderColor = 'rgba(255, 255, 255, 0.14)';
         } else {
-          btn.style.background = 'rgba(15, 23, 42, 0.06)';
+          btn.style.background = 'rgba(15, 23, 42, 0.07)';
           btn.style.borderColor = 'rgba(15, 23, 42, 0.14)';
         }
       }
@@ -213,7 +241,7 @@ function buildMountHostUiScript(options) {
       if (hasLibraryControls) {
         ensureStyle();
         if (!existing) {
-          librarySlot.appendChild(createTitlebarEntry(librarySlot));
+          librarySlot.appendChild(createTitlebarEntry(titlebar, librarySlot));
         } else if (existing.parentElement !== librarySlot) {
           librarySlot.appendChild(existing);
         }
@@ -222,39 +250,75 @@ function buildMountHostUiScript(options) {
       }
     };
 
-    // ─── 插件设置弹窗：注入原生样式「快捷打开」按钮行 ───
+    // ─── 插件设置弹窗：精准定位配置项列表容器并克隆整条原生 Card ───
+    const CONFIG_ROW_TITLES = [
+      '库存页面显示「随机开坑」入口',
+      '手动打开「随机开坑」窗口',
+      '可选全局快捷键'
+    ];
+
+    const hitsConfigTitle = (text) => {
+      let count = 0;
+      for (const t of CONFIG_ROW_TITLES) {
+        if (text.includes(t)) count += 1;
+      }
+      return count;
+    };
+
     const findPluginSettingsRows = () => {
       const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
       for (const dialog of dialogs) {
-        const text = dialog.textContent || '';
-        if (!text.includes('库存页面显示「随机开坑」入口') && !text.includes('手动打开「随机开坑」窗口')) {
-          continue;
-        }
-        // 找到包含「手动打开」配置项的卡片行，取其父容器作为 rows
-        const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
-        let anchorTextNode = null;
-        while (walker.nextNode()) {
-          const v = (walker.currentNode.nodeValue || '').trim();
-          if (v === '库存页面显示「随机开坑」入口' || v === '手动打开「随机开坑」窗口') {
-            anchorTextNode = walker.currentNode;
+        if (hitsConfigTitle(dialog.textContent || '') < 2) continue;
+
+        // 1. 先按 Vnite ConfigItem 结构找到一条原生配置行 Card：
+        //    Card(children.length === 1) > CardContent(左右两列) > left(标题+说明) > 标题叶子 div
+        let sampleRow = null;
+        const divs = Array.from(dialog.querySelectorAll('div'));
+        for (const node of divs) {
+          if (node.children.length > 0) continue;
+          if (node.closest('#' + SETTINGS_ENTRY_ID)) continue;
+          const txt = (node.textContent || '').trim();
+          if (!CONFIG_ROW_TITLES.includes(txt)) continue;
+          const left = node.parentElement;
+          const content = left && left.parentElement;
+          const card = content && content.parentElement;
+          if (card && card !== dialog && card.children.length === 1 && content.children.length >= 2) {
+            sampleRow = card;
             break;
           }
         }
-        if (!anchorTextNode) continue;
-        let cur = anchorTextNode.parentElement;
-        while (cur && cur !== dialog) {
-          const parent = cur.parentElement;
-          if (parent && parent.children.length >= 2) {
-            const siblingCount = Array.from(parent.children).filter((ch) => {
-              if (ch.id === SETTINGS_ENTRY_ID) return false;
-              const t = (ch.textContent || '').trim();
-              return t.includes('随机开坑') || t.includes('快捷键');
-            }).length;
-            if (siblingCount >= 2) {
-              return { dialog, rows: parent, sampleRow: cur };
-            }
+
+        // 2. 如果拿到了 sampleRow，它的父节点就是装满各配置项 Card 的 rows 容器
+        if (sampleRow && sampleRow.parentElement) {
+          const rows = sampleRow.parentElement;
+          const matchedCards = Array.from(rows.children).filter(
+            (ch) => ch.id !== SETTINGS_ENTRY_ID && hitsConfigTitle(ch.textContent || '') > 0
+          );
+          if (matchedCards.length >= 2) {
+            return { dialog, rows, sampleRow };
           }
-          cur = parent;
+        }
+
+        // 3. 兜底：在 dialog 内找「每个直接子元素各自命中一条配置项标题」的最深列表容器
+        let best = null;
+        let bestScore = 0;
+        for (const node of divs) {
+          if (node.id === SETTINGS_ENTRY_ID || node.closest('#' + SETTINGS_ENTRY_ID)) continue;
+          const kids = Array.from(node.children).filter((ch) => ch.id !== SETTINGS_ENTRY_ID);
+          if (kids.length < 2) continue;
+          let rowLike = 0;
+          for (const kid of kids) {
+            if (hitsConfigTitle(kid.textContent || '') > 0) rowLike += 1;
+          }
+          if (rowLike < 2) continue;
+          const score = rowLike * 100 - kids.length;
+          if (score > bestScore) {
+            bestScore = score;
+            best = node;
+          }
+        }
+        if (best) {
+          return { dialog, rows: best, sampleRow: null };
         }
       }
       return null;
@@ -266,10 +330,7 @@ function buildMountHostUiScript(options) {
         return /取消|保存|应用|关闭|Cancel|Save|Apply|Close/i.test((btn.textContent || '').trim());
       });
       if (!btns.length) return null;
-      const secondary = btns.find((btn) => {
-        const bg = getComputedStyle(btn).backgroundColor;
-        return bg === 'rgba(0, 0, 0, 0)' || bg === 'transparent';
-      });
+      const secondary = btns.find((btn) => !hasVisibleBg(btn));
       return secondary || btns[0];
     };
 
@@ -295,9 +356,6 @@ function buildMountHostUiScript(options) {
         if (content && content.children.length >= 2) {
           left = content.children[0];
           right = content.children[1];
-        } else if (bar.children.length >= 2) {
-          left = bar.children[0];
-          right = bar.children[1];
         }
       }
 
@@ -344,7 +402,7 @@ function buildMountHostUiScript(options) {
       actions.appendChild(btn);
       right.appendChild(actions);
 
-      rows.insertBefore(bar, rows.firstChild);
+      rows.appendChild(bar);
     };
 
     let scheduled = false;
