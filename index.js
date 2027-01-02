@@ -285,14 +285,6 @@ async function pollConfig() {
     if (showTitlebarEntry !== titlebarEntryEnabled) {
       syncTitlebarEntry(showTitlebarEntry)
     }
-
-    const openNow = Boolean(await pluginApi.PluginDB.getValue('openNow', false))
-    if (openNow) {
-      await pluginApi.PluginDB.setValue('openNow', false)
-      setTimeout(() => {
-        void openRouletteOverlay()
-      }, 200)
-    }
   } catch {
     // ignore transient db read errors
   }

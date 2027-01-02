@@ -253,7 +253,6 @@ function buildMountHostUiScript(options) {
     // ─── 插件设置弹窗：精准定位配置项列表容器并原地复刻整条原生设置行 ───
     const CONFIG_ROW_TITLES = [
       '库存页面显示「随机开坑」入口',
-      '手动打开「随机开坑」窗口',
       '可选全局快捷键'
     ];
 
@@ -265,10 +264,16 @@ function buildMountHostUiScript(options) {
       return count;
     };
 
+    const isOurSettingsDialog = (dialog) => {
+      const txt = dialog.textContent || '';
+      if (!txt.includes('随机开坑') && !txt.includes('VN Roulette')) return false;
+      return hitsConfigTitle(txt) >= 1;
+    };
+
     const findPluginSettingsRows = () => {
       const dialogs = Array.from(document.querySelectorAll('[role="dialog"]'));
       for (const dialog of dialogs) {
-        if (hitsConfigTitle(dialog.textContent || '') < 2) continue;
+        if (!isOurSettingsDialog(dialog)) continue;
 
         // 从任意标签（div / label / h3 / p / span）中找到精确匹配配置项标题的叶子节点
         const allEls = Array.from(dialog.querySelectorAll('*'));
@@ -280,7 +285,7 @@ function buildMountHostUiScript(options) {
         });
         if (!anchorLeaves.length) continue;
 
-        // 沿第一条叶子节点向上爬，找到最靠近底层的 rows 容器（其直接子元素各自对应一条配置项）
+        // 沿叶子节点向上爬，找到最靠近底层的 rows 容器（其直接子元素各自对应一条配置项）
         for (const leaf of anchorLeaves) {
           let rowCandidate = leaf.parentElement;
           while (rowCandidate && rowCandidate !== dialog) {
@@ -289,7 +294,7 @@ function buildMountHostUiScript(options) {
             const siblings = Array.from(parent.children).filter((ch) => ch.id !== SETTINGS_ENTRY_ID);
             const matchedRows = siblings.filter((ch) => hitsConfigTitle(ch.textContent || '') === 1);
             if (matchedRows.length >= 2) {
-              // 优先克隆带 switch 或 hotkey 按钮的干净行
+              // 优先克隆带按钮结构（可选全局快捷键）的干净行
               const sampleRow = matchedRows[matchedRows.length - 1] || rowCandidate;
               return { dialog, rows: parent, sampleRow };
             }
